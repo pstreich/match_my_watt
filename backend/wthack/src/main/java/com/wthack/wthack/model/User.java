@@ -5,7 +5,6 @@ import jakarta.persistence.Table;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Embedded;
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.Column;
@@ -30,49 +29,34 @@ public class User {
     private int energy; // kWh per month
     private String district;
     private String photoUrl;
-    private double pricePerKwh; // EUR per kWh
-    
-    @Embedded
-    @AttributeOverrides({
-        @AttributeOverride(name = "meteringPointCode", column = @Column(name = "cons_metering_point_code")),
-        @AttributeOverride(name = "obisCode", column = @Column(name = "cons_obis_code")),
-        @AttributeOverride(name = "unit", column = @Column(name = "cons_unit"))
-    })
-    private LoadCurve consumptionLoadCurve;
+    private String meteringPointCode;
 
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "consumption_load_curve_entries", joinColumns = @JoinColumn(name = "user_id"))
+    @CollectionTable(name = "net_load_curves", joinColumns = @JoinColumn(name = "user_id"))
     @AttributeOverrides({
-        @AttributeOverride(name = "value", column = @Column(name = "entry_value")),
+        @AttributeOverride(name = "meteringPointCode", column = @Column(name = "metering_point_code")),
+        @AttributeOverride(name = "value", column = @Column(name = "value")),
         @AttributeOverride(name = "startedAt", column = @Column(name = "started_at"))
     })
-    private List<LoadCurveEntry> consumptionEntries = new ArrayList<>();
-
-    @Embedded
-    @AttributeOverrides({
-        @AttributeOverride(name = "meteringPointCode", column = @Column(name = "prod_metering_point_code")),
-        @AttributeOverride(name = "obisCode", column = @Column(name = "prod_obis_code")),
-        @AttributeOverride(name = "unit", column = @Column(name = "prod_unit"))
-    })
-    private LoadCurve productionLoadCurve;
+    private List<LoadCurve> netLoadCurves = new ArrayList<>();
 
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "production_load_curve_entries", joinColumns = @JoinColumn(name = "user_id"))
+    @CollectionTable(name = "potential_load_curves", joinColumns = @JoinColumn(name = "user_id"))
     @AttributeOverrides({
-        @AttributeOverride(name = "value", column = @Column(name = "entry_value")),
+        @AttributeOverride(name = "meteringPointCode", column = @Column(name = "metering_point_code")),
+        @AttributeOverride(name = "value", column = @Column(name = "value")),
         @AttributeOverride(name = "startedAt", column = @Column(name = "started_at"))
     })
-    private List<LoadCurveEntry> productionEntries = new ArrayList<>();
+    private List<LoadCurve> potentialLoadCurves = new ArrayList<>();
 
     public User() {}
 
-    public User(String name, int age, int energy, String district, String photoUrl, double pricePerKwh) {
+    public User(String name, int age, int energy, String district, String photoUrl) {
         this.name = name;
         this.age = age;
         this.energy = energy;
         this.district = district;
         this.photoUrl = photoUrl;
-        this.pricePerKwh = pricePerKwh;
     }
 
     public Long getId() { return id; }
@@ -93,18 +77,12 @@ public class User {
     public String getPhotoUrl() { return photoUrl; }
     public void setPhotoUrl(String photoUrl) { this.photoUrl = photoUrl; }
 
-    public double getPricePerKwh() { return pricePerKwh; }
-    public void setPricePerKwh(double pricePerKwh) { this.pricePerKwh = pricePerKwh; }
+    public String getMeteringPointCode() { return meteringPointCode; }
+    public void setMeteringPointCode(String meteringPointCode) { this.meteringPointCode = meteringPointCode; }
 
-    public LoadCurve getConsumptionLoadCurve() { return consumptionLoadCurve; }
-    public void setConsumptionLoadCurve(LoadCurve consumptionLoadCurve) { this.consumptionLoadCurve = consumptionLoadCurve; }
+    public List<LoadCurve> getNetLoadCurves() { return netLoadCurves; }
+    public void setNetLoadCurves(List<LoadCurve> netLoadCurves) { this.netLoadCurves = netLoadCurves; }
 
-    public List<LoadCurveEntry> getConsumptionEntries() { return consumptionEntries; }
-    public void setConsumptionEntries(List<LoadCurveEntry> consumptionEntries) { this.consumptionEntries = consumptionEntries; }
-
-    public LoadCurve getProductionLoadCurve() { return productionLoadCurve; }
-    public void setProductionLoadCurve(LoadCurve productionLoadCurve) { this.productionLoadCurve = productionLoadCurve; }
-
-    public List<LoadCurveEntry> getProductionEntries() { return productionEntries; }
-    public void setProductionEntries(List<LoadCurveEntry> productionEntries) { this.productionEntries = productionEntries; }
+    public List<LoadCurve> getPotentialLoadCurves() { return potentialLoadCurves; }
+    public void setPotentialLoadCurves(List<LoadCurve> potentialLoadCurves) { this.potentialLoadCurves = potentialLoadCurves; }
 }

@@ -1,6 +1,8 @@
 package com.wthack.wthack.controller;
 
 import com.wthack.wthack.model.User;
+import com.wthack.wthack.model.LoadCurve;
+import com.wthack.wthack.model.PricingConstants;
 import com.wthack.wthack.repository.UserRepository;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,7 +13,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.Locale;
-// no additional imports needed
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
@@ -42,67 +43,61 @@ public class Controller {
 	}
 
 	private Map<String, Object> toDto(User u) {
+		// Convert net load curves to separate consumption and production for backward compatibility
 		List<Map<String, Object>> cons = new ArrayList<>();
-		if (u.getConsumptionEntries() != null) {
-			cons = u.getConsumptionEntries().stream().map(e -> {
-				Map<String, Object> m = new HashMap<>();
-				m.put("value", e.getValue());
-				m.put("startedAt", e.getStartedAt() == null ? null : e.getStartedAt().format(fmt));
-				return m;
-			}).collect(Collectors.toList());
-		}
-
 		List<Map<String, Object>> prod = new ArrayList<>();
-		if (u.getProductionEntries() != null) {
-			prod = u.getProductionEntries().stream().map(e -> {
+		
+		if (u.getNetLoadCurves() != null) {
+			for (LoadCurve lc : u.getNetLoadCurves()) {
 				Map<String, Object> m = new HashMap<>();
-				m.put("value", e.getValue());
-				m.put("startedAt", e.getStartedAt() == null ? null : e.getStartedAt().format(fmt));
-				return m;
-			}).collect(Collectors.toList());
+				m.put("value", Math.abs(lc.getValue()));
+				m.put("startedAt", lc.getStartedAt() == null ? null : lc.getStartedAt().format(fmt));
+				
+				// Positive net energy = consumption, Negative net energy = production
+				if (lc.getValue() >= 0) {
+					cons.add(m);
+				} else {
+					prod.add(m);
+				}
+			}
 		}
 
 		// Build chart data in Chart.js format (labels + datasets)
-		// Build labels as full month names (January, February, ...)
 		Map<String, Object> consumptionChart = new HashMap<>();
 		Map<String, Object> productionChart = new HashMap<>();
 
 		List<String> consLabels = new ArrayList<>();
 		List<Number> consData = new ArrayList<>();
-		if (u.getConsumptionEntries() != null) {
-			for (var e : u.getConsumptionEntries()) {
-				if (e.getStartedAt() != null) {
-					consLabels.add(e.getStartedAt().getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH));
-				} else {
-					consLabels.add("");
-				}
-				consData.add(e.getValue());
-			}
-		}
-
 		List<String> prodLabels = new ArrayList<>();
 		List<Number> prodData = new ArrayList<>();
-		if (u.getProductionEntries() != null) {
-			for (var e : u.getProductionEntries()) {
-				if (e.getStartedAt() != null) {
-					prodLabels.add(e.getStartedAt().getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH));
-				} else {
-					prodLabels.add("");
+		
+		if (u.getNetLoadCurves() != null) {
+			for (LoadCurve lc : u.getNetLoadCurves()) {
+				if (lc.getStartedAt() != null) {
+					String monthName = lc.getStartedAt().getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH);
+					
+					// Positive = consumption, Negative = production
+					if (lc.getValue() >= 0) {
+						consLabels.add(monthName);
+						consData.add(lc.getValue());
+					} else {
+						prodLabels.add(monthName);
+						prodData.add(Math.abs(lc.getValue()));
+					}
 				}
-				prodData.add(e.getValue());
 			}
 		}
 
 		consumptionChart.put("labels", consLabels);
 		Map<String, Object> consDataset = new HashMap<>();
-		consDataset.put("label", "Consumption 2025");
+		consDataset.put("label", "Net Consumption 2025");
 		consDataset.put("data", consData);
 		consDataset.put("backgroundColor", "#f87979");
 		consumptionChart.put("datasets", List.of(consDataset));
 
 		productionChart.put("labels", prodLabels);
 		Map<String, Object> prodDataset = new HashMap<>();
-		prodDataset.put("label", "Production 2025");
+		prodDataset.put("label", "Net Production 2025");
 		prodDataset.put("data", prodData);
 		prodDataset.put("backgroundColor", "#10b981");
 		productionChart.put("datasets", List.of(prodDataset));
@@ -114,9 +109,9 @@ public class Controller {
 		dto.put("energy", u.getEnergy());
 		dto.put("district", u.getDistrict());
 		dto.put("photoUrl", u.getPhotoUrl());
-		dto.put("pricePerKwh", u.getPricePerKwh());
-		dto.put("consumptionLoadCurve", u.getConsumptionLoadCurve());
-		dto.put("productionLoadCurve", u.getProductionLoadCurve());
+		dto.put("pricePerKwh", PricingConstants.CONSUMPTION_PRICE_PER_KWH);
+		dto.put("meteringPointCode", u.getMeteringPointCode());
+		dto.put("netLoadCurves", u.getNetLoadCurves());
 		dto.put("consumptionEntries", cons);
 		dto.put("productionEntries", prod);
 		dto.put("consumptionChart", consumptionChart);

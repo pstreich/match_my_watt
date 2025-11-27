@@ -1,28 +1,29 @@
 package com.wthack.wthack.model;
 
 import jakarta.persistence.Embeddable;
+import java.time.LocalDateTime;
 
 @Embeddable
 public class LoadCurve {
 
     private String meteringPointCode;
-    private String obisCode;
-    private String unit = "kW";
+    private double value;
+    private LocalDateTime startedAt;
 
     public LoadCurve() {}
 
-    public LoadCurve(String meteringPointCode, String obisCode, String unit) {
+    public LoadCurve(String meteringPointCode, double value, LocalDateTime startedAt) {
         this.meteringPointCode = meteringPointCode;
-        this.obisCode = obisCode;
-        if (unit != null) this.unit = unit;
+        this.value = value;
+        this.startedAt = startedAt;
     }
 
     public String getMeteringPointCode() { return meteringPointCode; }
     public void setMeteringPointCode(String meteringPointCode) { this.meteringPointCode = meteringPointCode; }
 
-    public String getObisCode() { return obisCode; }
-    public void setObisCode(String obisCode) { this.obisCode = obisCode; }
+    public double getValue() { return value; }
+    public void setValue(double value) { this.value = value; }
 
-    public String getUnit() { return unit; }
-    public void setUnit(String unit) { if (unit != null) this.unit = unit; }
+    public LocalDateTime getStartedAt() { return startedAt; }
+    public void setStartedAt(LocalDateTime startedAt) { this.startedAt = startedAt; }
 }
