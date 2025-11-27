@@ -45,7 +45,6 @@ const productionEntries = ref([])
 
 async function load() {
   let id = route.params.id
-  try {
     const res = await api.get(`/profiles`)
     const list = res.data
 
@@ -65,7 +64,6 @@ async function load() {
         productionEntries.value = (found.productionEntries || []).map(e => ({ value: e.value, startedAt: e.startedAt }))
       }
     }
-  } catch () { /* ignore */ }
 }
 
 function connect() { alert('Connection request sent') }

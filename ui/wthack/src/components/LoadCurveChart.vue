@@ -11,7 +11,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, toRef } from 'vue'
 import { Chart, registerables } from 'chart.js'
 import { Line } from 'vue-chartjs'
 
@@ -41,10 +41,14 @@ function formatLabel(dt) {
   try { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } catch (e) { return String(dt) }
 }
 
-watch(() => props.entries, (val) => {
-  if (!val) { chartData.value = null; return }
+const entriesRef = toRef(props, 'entries')
+
+watch(entriesRef, (val) => {
+  console.debug('LoadCurveChart entries changed', val)
+  if (!val || !Array.isArray(val) || val.length === 0) { chartData.value = null; return }
   const labels = val.map(e => formatLabel(e.startedAt))
   const data = val.map(e => Number(e.value || 0))
+  console.debug('LoadCurveChart labels/data', labels.slice(0,5), data.slice(0,5))
   chartData.value = {
     labels,
     datasets: [
@@ -59,7 +63,9 @@ watch(() => props.entries, (val) => {
       }
     ]
   }
-}, { immediate: true })
+}, { immediate: true, deep: true })
+
+console.log(chartData)
 </script>
 
 <style scoped>
