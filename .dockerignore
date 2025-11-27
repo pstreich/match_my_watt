@@ -1,0 +1,36 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# IDE
+.vscode
+.idea
+*.iml
+.kiro
+
+# Node
+ui/wthack/node_modules
+ui/wthack/dist
+ui/wthack/.quasar
+
+# Maven
+backend/wthack/target
+backend/wthack/.mvn
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Documentation
+README.md
+*.md
+
+# Docker
+Dockerfile
+.dockerignore
+docker-compose.yml

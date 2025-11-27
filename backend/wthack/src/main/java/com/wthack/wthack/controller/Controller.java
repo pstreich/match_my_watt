@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
+import java.util.Locale;
+// no additional imports needed
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
@@ -59,6 +62,51 @@ public class Controller {
 			}).collect(Collectors.toList());
 		}
 
+		// Build chart data in Chart.js format (labels + datasets)
+		// Build labels as full month names (January, February, ...)
+		Map<String, Object> consumptionChart = new HashMap<>();
+		Map<String, Object> productionChart = new HashMap<>();
+
+		List<String> consLabels = new ArrayList<>();
+		List<Number> consData = new ArrayList<>();
+		if (u.getConsumptionEntries() != null) {
+			for (var e : u.getConsumptionEntries()) {
+				if (e.getStartedAt() != null) {
+					consLabels.add(e.getStartedAt().getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH));
+				} else {
+					consLabels.add("");
+				}
+				consData.add(e.getValue());
+			}
+		}
+
+		List<String> prodLabels = new ArrayList<>();
+		List<Number> prodData = new ArrayList<>();
+		if (u.getProductionEntries() != null) {
+			for (var e : u.getProductionEntries()) {
+				if (e.getStartedAt() != null) {
+					prodLabels.add(e.getStartedAt().getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH));
+				} else {
+					prodLabels.add("");
+				}
+				prodData.add(e.getValue());
+			}
+		}
+
+		consumptionChart.put("labels", consLabels);
+		Map<String, Object> consDataset = new HashMap<>();
+		consDataset.put("label", "Consumption 2025");
+		consDataset.put("data", consData);
+		consDataset.put("backgroundColor", "#f87979");
+		consumptionChart.put("datasets", List.of(consDataset));
+
+		productionChart.put("labels", prodLabels);
+		Map<String, Object> prodDataset = new HashMap<>();
+		prodDataset.put("label", "Production 2025");
+		prodDataset.put("data", prodData);
+		prodDataset.put("backgroundColor", "#10b981");
+		productionChart.put("datasets", List.of(prodDataset));
+
 		Map<String, Object> dto = new HashMap<>();
 		dto.put("id", u.getId());
 		dto.put("name", u.getName());
@@ -71,6 +119,8 @@ public class Controller {
 		dto.put("productionLoadCurve", u.getProductionLoadCurve());
 		dto.put("consumptionEntries", cons);
 		dto.put("productionEntries", prod);
+		dto.put("consumptionChart", consumptionChart);
+		dto.put("productionChart", productionChart);
 		return dto;
 	}
 }

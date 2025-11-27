@@ -16,19 +16,16 @@
           </div>
         </q-card-section>
       </q-card>
-      <div class="q-mt-md">
-        <div class="row q-gutter-md">
-          <div style="flex:1">
-              <load-curve-chart :entries="consumptionEntries" title="Consumption (last 24h)" unit="kW" color="#ef4444"></load-curve-chart>
-              <div class="q-mt-sm text-caption">Consumption entries: {{ consumptionEntries.length }} — first: {{ consumptionEntries[0]?.startedAt || '-' }}</div>
-          </div>
-          <div style="flex:1">
-              <load-curve-chart :entries="productionEntries" title="Production (last 24h)" unit="kW" color="#10b981"></load-curve-chart>
-              <div class="q-mt-sm text-caption">Production entries: {{ productionEntries.length }} — first: {{ productionEntries[0]?.startedAt || '-' }}</div>
-          </div>
+    </div>
+    <div class="row q-mt-md">
+        <load-curve-chart
+          :consumptionEntries="consumptionEntries"
+          :productionEntries="productionEntries"
+        ></load-curve-chart>
+        <div class="q-mt-sm text-caption">
+          Consumption entries: {{ consumptionEntries.length }} — Production entries: {{ productionEntries.length }}
         </div>
       </div>
-    </div>
   </q-page>
 </template>
 
@@ -42,6 +39,8 @@ const route = useRoute()
 const profile = ref({ name: 'Unknown', photo: '', age: '', energy: '', district: '' })
 const consumptionEntries = ref([])
 const productionEntries = ref([])
+const consumptionChart = ref(null)
+const productionChart = ref(null)
 
 async function load() {
   let id = route.params.id
@@ -59,9 +58,11 @@ async function load() {
     if (found) {
       if (found) {
         profile.value = { id: found.id, name: found.name, age: found.age, energy: found.energy, district: found.district, photo: found.photoUrl, pricePerKwh: found.pricePerKwh }
-        // map loadcurve entries for charts
+        // map loadcurve entries for charts (fallback) and accept Chart.js shaped data from backend
         consumptionEntries.value = (found.consumptionEntries || []).map(e => ({ value: e.value, startedAt: e.startedAt }))
         productionEntries.value = (found.productionEntries || []).map(e => ({ value: e.value, startedAt: e.startedAt }))
+        consumptionChart.value = found.consumptionChart || null
+        productionChart.value = found.productionChart || null
       }
     }
 }

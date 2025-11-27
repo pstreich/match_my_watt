@@ -2,13 +2,12 @@
   <q-layout view="lHh Lpr lFf">
     <q-header elevated class="app-header bg-primary text-white">
       <q-toolbar>
-        <q-toolbar-title class="text-white">EnergyGroups LU</q-toolbar-title>
+        <q-toolbar-title class="text-white" />
 
         <div class="nav-buttons">
           <q-btn flat dense to="/" label="Home" icon="home" class="text-white" />
-          <q-btn flat dense to="/browse" label="Browse" icon="search" class="text-white" />
           <q-btn flat dense to="/swipe" label="Find Groups" icon="favorite" class="text-white" />
-          <q-btn flat dense to="/matches" label="Matches" icon="people" class="text-white" />
+          <!-- <q-btn flat dense to="/matches" label="Matches" icon="people" class="text-white" /> -->
           <q-btn flat dense to="/profile/me" label="My Profile" icon="person" class="text-white" />
         </div>
       </q-toolbar>
