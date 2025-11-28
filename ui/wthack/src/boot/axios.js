@@ -8,7 +8,7 @@ import axios from 'axios'
 // "export default () => {}" function below (which runs individually
 // for each client)
 // Point API to local backend for development
-const api = axios.create({ baseURL: 'http://44.247.89.185:8080/api' })
+const api = axios.create({ baseURL: 'http://localhost:8080/api' })
 
 export default defineBoot(({ app }) => {
   // for use inside Vue files (Options API) through this.$axios and this.$api
