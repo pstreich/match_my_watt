@@ -5,6 +5,8 @@ import com.wthack.wthack.model.LoadCurve;
 import com.wthack.wthack.model.PricingConstants;
 import com.wthack.wthack.repository.UserRepository;
 import com.wthack.wthack.service.LoadCurveService;
+import com.wthack.wthack.service.MatchingService;
+import com.wthack.wthack.dto.PartnerMatch;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.format.DateTimeFormatter;
@@ -31,11 +34,13 @@ public class Controller {
 
 	private final UserRepository userRepository;
 	private final LoadCurveService loadCurveService;
+	private final MatchingService matchingService;
 	private final DateTimeFormatter fmt = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
-	public Controller(UserRepository userRepository, LoadCurveService loadCurveService) {
+	public Controller(UserRepository userRepository, LoadCurveService loadCurveService, MatchingService matchingService) {
 		this.userRepository = userRepository;
 		this.loadCurveService = loadCurveService;
+		this.matchingService = matchingService;
 	}
 
 	// Return simple DTOs so frontend reliably receives loadcurve arrays
@@ -161,6 +166,80 @@ public class Controller {
 	}
 
 	/**
+	 * Get potential sharing partners for a user
+	 * GET /api/users/{userId}/potential-partners
+	 * 
+	 * Supports pagination with page and size query parameters
+	 */
+	@GetMapping("/users/{userId}/potential-partners")
+	public ResponseEntity<Map<String, Object>> getPotentialPartners(
+			@PathVariable Long userId,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "10") int size) {
+		try {
+			// Validate user exists
+			if (!userRepository.existsById(userId)) {
+				return ResponseEntity.status(HttpStatus.NOT_FOUND)
+						.body(createErrorResponse("Not Found", "User not found", List.of("User with ID " + userId + " does not exist")));
+			}
+
+			// Get all potential partners
+			List<PartnerMatch> allMatches = matchingService.findPotentialPartners(userId);
+
+			// Check if user has no load curve data
+			User user = userRepository.findById(userId).orElseThrow();
+			if (user.getNetLoadCurves() == null || user.getNetLoadCurves().isEmpty()) {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("No Data", "User has no load curve data", 
+								List.of("Please upload load curve data before searching for partners")));
+			}
+
+			// Check if no partners found
+			if (allMatches.isEmpty()) {
+				Map<String, Object> response = new HashMap<>();
+				response.put("userId", userId);
+				response.put("matches", List.of());
+				response.put("totalMatches", 0);
+				response.put("page", page);
+				response.put("size", size);
+				response.put("totalPages", 0);
+				response.put("message", "No potential partners found in your district");
+				return ResponseEntity.ok(response);
+			}
+
+			// Apply pagination
+			int totalMatches = allMatches.size();
+			int totalPages = (int) Math.ceil((double) totalMatches / size);
+			int startIndex = page * size;
+			int endIndex = Math.min(startIndex + size, totalMatches);
+
+			List<PartnerMatch> paginatedMatches = allMatches.subList(startIndex, endIndex);
+
+			// Convert to DTOs
+			List<Map<String, Object>> matchDtos = paginatedMatches.stream()
+					.map(this::partnerMatchToDto)
+					.collect(Collectors.toList());
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("userId", userId);
+			response.put("matches", matchDtos);
+			response.put("totalMatches", totalMatches);
+			response.put("page", page);
+			response.put("size", size);
+			response.put("totalPages", totalPages);
+
+			return ResponseEntity.ok(response);
+
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest()
+					.body(createErrorResponse("Validation Error", e.getMessage(), List.of(e.getMessage())));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(createErrorResponse("Error", "Failed to find potential partners", List.of(e.getMessage())));
+		}
+	}
+
+	/**
 	 * Helper method to create error response
 	 */
 	private Map<String, Object> createErrorResponse(String error, String message, List<String> details) {
@@ -169,6 +248,51 @@ public class Controller {
 		response.put("message", message);
 		response.put("details", details);
 		return response;
+	}
+
+	/**
+	 * Convert PartnerMatch to DTO for JSON response
+	 */
+	private Map<String, Object> partnerMatchToDto(PartnerMatch match) {
+		Map<String, Object> dto = new HashMap<>();
+		
+		// Partner basic info
+		User partner = match.getPartner();
+		Map<String, Object> partnerDto = new HashMap<>();
+		partnerDto.put("id", partner.getId());
+		partnerDto.put("name", partner.getName());
+		partnerDto.put("age", partner.getAge());
+		partnerDto.put("district", partner.getDistrict());
+		partnerDto.put("photoUrl", partner.getPhotoUrl());
+		partnerDto.put("meteringPointCode", partner.getMeteringPointCode());
+		
+		dto.put("partner", partnerDto);
+		dto.put("shareableEnergyKwh", match.getShareableEnergyKwh());
+		dto.put("requesterSavings", match.getRequesterSavings());
+		dto.put("partnerSavings", match.getPartnerSavings());
+		
+		// Convert load curves to simple format
+		dto.put("requesterPotentialCurve", loadCurvesToDto(match.getRequesterPotentialCurve()));
+		dto.put("partnerPotentialCurve", loadCurvesToDto(match.getPartnerPotentialCurve()));
+		
+		return dto;
+	}
+
+	/**
+	 * Convert load curves to DTO format
+	 */
+	private List<Map<String, Object>> loadCurvesToDto(List<LoadCurve> curves) {
+		if (curves == null) {
+			return List.of();
+		}
+		
+		return curves.stream().map(lc -> {
+			Map<String, Object> curveDto = new HashMap<>();
+			curveDto.put("meteringPointCode", lc.getMeteringPointCode());
+			curveDto.put("value", lc.getValue());
+			curveDto.put("startedAt", lc.getStartedAt() == null ? null : lc.getStartedAt().format(fmt));
+			return curveDto;
+		}).collect(Collectors.toList());
 	}
 
 	private Map<String, Object> toDto(User u) {
