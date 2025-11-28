@@ -1,13 +1,17 @@
 package com.wthack.wthack.model;
 
 import jakarta.persistence.Embeddable;
+import jakarta.persistence.Column;
 import java.time.LocalDateTime;
 
 @Embeddable
 public class LoadCurve {
 
     private String meteringPointCode;
+    
+    @Column(name = "energy_value")
     private double value;
+    
     private LocalDateTime startedAt;
 
     public LoadCurve() {}

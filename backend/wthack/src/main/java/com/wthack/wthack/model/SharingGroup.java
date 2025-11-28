@@ -40,7 +40,6 @@ public class SharingGroup {
     @CollectionTable(name = "shared_load_curves", joinColumns = @JoinColumn(name = "sharing_group_id"))
     @AttributeOverrides({
         @AttributeOverride(name = "meteringPointCode", column = @Column(name = "metering_point_code")),
-        @AttributeOverride(name = "value", column = @Column(name = "value")),
         @AttributeOverride(name = "startedAt", column = @Column(name = "started_at"))
     })
     private List<LoadCurve> sharedLoadCurves = new ArrayList<>();

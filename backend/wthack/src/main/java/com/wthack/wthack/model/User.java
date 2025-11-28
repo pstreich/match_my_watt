@@ -35,7 +35,7 @@ public class User {
     @CollectionTable(name = "net_load_curves", joinColumns = @JoinColumn(name = "user_id"))
     @AttributeOverrides({
         @AttributeOverride(name = "meteringPointCode", column = @Column(name = "metering_point_code")),
-        @AttributeOverride(name = "value", column = @Column(name = "value")),
+        @AttributeOverride(name = "value", column = @Column(name = "energy_value")),
         @AttributeOverride(name = "startedAt", column = @Column(name = "started_at"))
     })
     private List<LoadCurve> netLoadCurves = new ArrayList<>();
@@ -44,7 +44,7 @@ public class User {
     @CollectionTable(name = "potential_load_curves", joinColumns = @JoinColumn(name = "user_id"))
     @AttributeOverrides({
         @AttributeOverride(name = "meteringPointCode", column = @Column(name = "metering_point_code")),
-        @AttributeOverride(name = "value", column = @Column(name = "value")),
+        @AttributeOverride(name = "value", column = @Column(name = "energy_value")),
         @AttributeOverride(name = "startedAt", column = @Column(name = "started_at"))
     })
     private List<LoadCurve> potentialLoadCurves = new ArrayList<>();

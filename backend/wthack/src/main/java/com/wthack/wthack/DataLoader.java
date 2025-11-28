@@ -87,6 +87,13 @@ public class DataLoader implements CommandLineRunner {
             u.setNetLoadCurves(netLoadCurves);
         }
 
-        userRepository.saveAll(users);
+        try {
+            userRepository.saveAll(users);
+            System.out.println("Successfully loaded " + users.size() + " users with load curve data");
+        } catch (Exception e) {
+            System.err.println("Error saving users: " + e.getMessage());
+            e.printStackTrace();
+            throw e;
+        }
     }
 }
