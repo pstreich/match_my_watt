@@ -135,6 +135,13 @@ public class User {
     private String district;
     private String meteringPointCode;
     
+    @Enumerated(EnumType.STRING)
+    private UserType userType; // PRIVATE or COMPANY
+    
+    // Company-specific fields (null for private users)
+    private Double greenCoinRatePerKwh; // Green Coins offered per kWh shared
+    private String greenCoinPromotionalText; // Description of what can be redeemed (max 500 chars)
+    
     @ElementCollection
     private List<LoadCurve> netLoadCurves;
     
@@ -142,6 +149,15 @@ public class User {
     private List<LoadCurve> potentialLoadCurves;
     
     // Note: pricePerKwh removed - using fixed pricing model
+}
+```
+
+### UserType (new enum)
+
+```java
+public enum UserType {
+    PRIVATE,   // Individual person
+    COMPANY    // Business or organization
 }
 ```
 

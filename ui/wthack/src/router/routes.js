@@ -9,6 +9,7 @@ const routes = [
       { path: 'profile/:id', component: () => import('pages/ProfileDetail.vue') },
       { path: 'matches', component: () => import('pages/MatchesPage.vue') },
       { path: 'partners', component: () => import('pages/PartnersPage.vue') },
+      { path: 'messages', component: () => import('pages/MessagesPage.vue') },
     ],
   },
 

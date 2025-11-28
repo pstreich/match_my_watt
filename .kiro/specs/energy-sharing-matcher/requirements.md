@@ -7,7 +7,9 @@ This document specifies the requirements for an Energy Sharing Matcher system th
 ## Glossary
 
 - **System**: The Energy Sharing Matcher application
-- **User**: An individual with an energy load curve seeking sharing opportunities
+- **User**: An individual or company with an energy load curve seeking sharing opportunities
+- **Private User**: An individual person participating in energy sharing
+- **Company User**: A business or organization participating in energy sharing
 - **Load Curve**: A time-series dataset representing energy production (negative values) and consumption (positive values) over time
 - **Net Load Curve**: The combined result of production and consumption data, calculated as consumption minus production
 - **District**: A geographic region used to group users for regulatory compliance
@@ -19,6 +21,9 @@ This document specifies the requirements for an Energy Sharing Matcher system th
 - **Metering Point Code**: A unique identifier for an energy meter
 - **OBIS Code**: Object Identification System code used to identify specific energy measurements (e.g., production vs consumption)
 - **Leneda**: External energy data platform providing metering point time-series data
+- **Green Coins**: A reward token offered by companies to private individuals for each kWh of energy shared
+- **Green Coin Rate**: The number of Green Coins awarded per kWh of energy shared with a company
+- **Promotional Text**: Company-provided description of what private individuals can redeem with earned Green Coins
 
 ## Requirements
 
@@ -156,3 +161,37 @@ This document specifies the requirements for an Energy Sharing Matcher system th
 3. WHEN a user rejects from the chat interface, THE System SHALL notify the other user of the rejection
 4. WHEN a sharing group is rejected from chat, THE System SHALL disable further messaging
 5. WHEN a sharing group is rejected from chat, THE System SHALL preserve the chat history
+
+### Requirement 12
+
+**User Story:** As a system administrator, I want to distinguish between private individuals and companies, so that the system can support different user types with different incentive mechanisms.
+
+#### Acceptance Criteria
+
+1. WHEN a user account is created, THE System SHALL classify the user as either PRIVATE or COMPANY
+2. WHEN displaying user information, THE System SHALL indicate the user type
+3. WHEN a PRIVATE user views a COMPANY partner, THE System SHALL display the company designation
+4. WHEN a COMPANY user views a PRIVATE partner, THE System SHALL display the private individual designation
+
+### Requirement 13
+
+**User Story:** As a company, I want to offer Green Coins as incentives to private individuals who share energy with me, so that I can attract more sharing partners and promote sustainable energy practices.
+
+#### Acceptance Criteria
+
+1. WHEN a company creates or updates their profile, THE System SHALL allow the company to specify a Green Coin reward rate per kWh shared
+2. WHEN a company creates or updates their profile, THE System SHALL allow the company to provide a promotional text describing what private individuals can redeem with Green Coins
+3. WHEN a company specifies a Green Coin rate, THE System SHALL validate that the rate is a positive numeric value
+4. WHEN a company provides promotional text, THE System SHALL store the text with a maximum length of 500 characters
+
+### Requirement 14
+
+**User Story:** As a private individual, I want to see Green Coin incentives when viewing company partners, so that I can understand the additional benefits of sharing energy with companies.
+
+#### Acceptance Criteria
+
+1. WHEN a private individual views potential company partners, THE System SHALL display the Green Coin reward rate per kWh
+2. WHEN a private individual views potential company partners, THE System SHALL display the company's promotional text about Green Coin redemption
+3. WHEN calculating sharing benefits for a private-to-company match, THE System SHALL include the total Green Coins that would be earned
+4. WHEN displaying a company partner's details, THE System SHALL prominently show the Green Coin incentive information
+5. WHEN a private individual shares energy with a company, THE System SHALL calculate Green Coins as: shared_energy_kWh × company_green_coin_rate

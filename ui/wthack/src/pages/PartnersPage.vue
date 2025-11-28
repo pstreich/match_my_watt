@@ -15,7 +15,8 @@
       narrow-indicator
     >
       <q-tab name="find" label="Find Partners" />
-      <q-tab name="requests" label="Requests" :badge="pendingRequests.length || undefined" />
+      <q-tab name="incoming" label="Incoming Requests" :badge="pendingRequests.length || undefined" />
+      <q-tab name="outgoing" label="Pending Requests" :badge="outgoingRequests.length || undefined" />
       <q-tab name="matched" label="Matched Connections" :badge="matchedConnections.length || undefined" />
     </q-tabs>
 
@@ -140,9 +141,9 @@
       </div>
     </q-tab-panel>
 
-      <!-- Requests Tab -->
-      <q-tab-panel name="requests">
-        <div class="text-h6 q-mb-md">Pending Requests</div>
+      <!-- Incoming Requests Tab -->
+      <q-tab-panel name="incoming">
+        <div class="text-h6 q-mb-md">Incoming Requests</div>
         
         <!-- Loading State -->
         <div v-if="loadingRequests" class="text-center q-pa-xl">
@@ -203,6 +204,14 @@
             <q-card-actions align="right">
               <q-btn 
                 flat 
+                color="primary" 
+                label="Chat" 
+                icon="chat"
+                @click="openChat(request)"
+                :disable="processingRequestId === request.id"
+              />
+              <q-btn 
+                flat 
                 color="negative" 
                 label="Reject" 
                 @click="rejectRequest(request)" 
@@ -219,6 +228,88 @@
             </q-card-actions>
           </q-card>
         </transition-group>
+      </q-tab-panel>
+
+      <!-- Outgoing/Pending Requests Tab -->
+      <q-tab-panel name="outgoing">
+        <div class="text-h6 q-mb-md">Pending Requests (Sent by You)</div>
+        
+        <!-- Loading State -->
+        <div v-if="loadingOutgoing" class="text-center q-pa-xl">
+          <q-spinner color="primary" size="50px" />
+          <div class="q-mt-md text-grey-7">Loading your pending requests...</div>
+        </div>
+
+        <!-- No Outgoing Requests -->
+        <q-banner v-else-if="outgoingRequests.length === 0" class="bg-grey-2" rounded>
+          <template v-slot:avatar>
+            <q-icon name="outbox" />
+          </template>
+          No pending requests. Find partners and send connection requests!
+        </q-banner>
+
+        <!-- Outgoing Requests List -->
+        <div v-else class="requests-list">
+          <q-card
+            v-for="request in outgoingRequests"
+            :key="request.id"
+            class="request-card q-mb-md"
+          >
+            <q-card-section class="row items-center">
+              <q-avatar size="64px" class="q-mr-md">
+                <img :src="getPartnerInfo(request).photoUrl" />
+              </q-avatar>
+              <div class="col">
+                <div class="text-h6">{{ getPartnerInfo(request).name }}</div>
+                <div class="text-caption text-grey-7">
+                  {{ getPartnerInfo(request).district }}
+                </div>
+                <div class="text-caption text-grey-7">
+                  Sent {{ formatDate(request.createdAt) }}
+                </div>
+                <q-badge color="orange" class="q-mt-xs">
+                  <q-icon name="schedule" size="xs" class="q-mr-xs" />
+                  Waiting for response
+                </q-badge>
+              </div>
+            </q-card-section>
+
+            <q-separator />
+
+            <q-card-section>
+              <div class="row q-gutter-sm">
+                <div class="col">
+                  <div class="text-caption text-grey-7">Shareable Energy</div>
+                  <div class="text-bold">{{ formatEnergy(request.projectedShareableKwh) }} kWh/year</div>
+                </div>
+                <div class="col">
+                  <div class="text-caption text-grey-7">Your Savings</div>
+                  <div class="text-bold text-positive">€{{ formatMoney(getUserSavings(request)) }}/year</div>
+                </div>
+                <div class="col">
+                  <div class="text-caption text-grey-7">Partner Savings</div>
+                  <div class="text-bold text-positive">€{{ formatMoney(getPartnerSavings(request)) }}/year</div>
+                </div>
+              </div>
+            </q-card-section>
+
+            <q-card-actions align="right">
+              <q-btn 
+                flat 
+                color="primary" 
+                label="Chat" 
+                icon="chat"
+                @click="openChat(request)"
+              />
+              <q-btn 
+                flat 
+                color="negative" 
+                label="Cancel Request" 
+                @click="cancelOutgoingRequest(request)"
+              />
+            </q-card-actions>
+          </q-card>
+        </div>
       </q-tab-panel>
 
       <!-- Matched Connections Tab -->
@@ -382,6 +473,93 @@
       </q-card>
     </q-dialog>
 
+    <!-- Chat Dialog -->
+    <q-dialog v-model="chatDialog" position="right" maximized>
+      <q-card style="width: 100%; max-width: 500px; height: 100%;" class="column">
+        <q-card-section class="row items-center q-pb-none bg-primary text-white">
+          <q-avatar size="40px" class="q-mr-sm">
+            <img v-if="selectedChatGroup" :src="getPartnerInfo(selectedChatGroup).photoUrl" />
+          </q-avatar>
+          <div class="col">
+            <div class="text-h6" v-if="selectedChatGroup">{{ getPartnerInfo(selectedChatGroup).name }}</div>
+            <div class="text-caption" v-if="selectedChatGroup">{{ getPartnerInfo(selectedChatGroup).district }}</div>
+          </div>
+          <q-btn icon="close" flat round dense v-close-popup />
+        </q-card-section>
+
+        <q-separator />
+
+        <!-- Chat Messages -->
+        <q-card-section class="col scroll" style="overflow-y: auto; padding: 16px;" ref="chatContainer">
+          <div v-if="loadingChat" class="text-center q-pa-md">
+            <q-spinner color="primary" size="40px" />
+          </div>
+          
+          <div v-else-if="chatMessages.length === 0" class="text-center q-pa-md text-grey-7">
+            <q-icon name="chat_bubble_outline" size="48px" class="q-mb-sm" />
+            <div>No messages yet. Start the conversation!</div>
+          </div>
+
+          <div v-else class="chat-messages">
+            <div 
+              v-for="message in chatMessages" 
+              :key="message.id"
+              class="message-wrapper"
+              :class="{ 'message-own': message.sender.id === selectedUserId, 'message-other': message.sender.id !== selectedUserId }"
+            >
+              <div class="message-bubble">
+                <div class="message-text">{{ message.messageText }}</div>
+                <div class="message-time">{{ formatMessageTime(message.sentAt) }}</div>
+              </div>
+            </div>
+          </div>
+        </q-card-section>
+
+        <q-separator />
+
+        <!-- Message Input -->
+        <q-card-section class="q-pa-md">
+          <div class="row q-gutter-sm">
+            <q-input
+              v-model="newMessage"
+              outlined
+              dense
+              placeholder="Type a message..."
+              class="col"
+              @keyup.enter="sendMessage"
+              :disable="sendingMessage"
+            >
+              <template v-slot:append>
+                <q-btn 
+                  round 
+                  dense 
+                  flat 
+                  icon="send" 
+                  color="primary"
+                  @click="sendMessage"
+                  :loading="sendingMessage"
+                  :disable="!newMessage.trim() || sendingMessage"
+                />
+              </template>
+            </q-input>
+          </div>
+          
+          <div class="q-mt-sm">
+            <q-btn 
+              flat 
+              dense
+              color="negative" 
+              label="Reject from Chat" 
+              icon="close"
+              size="sm"
+              @click="rejectFromChat"
+              :disable="sendingMessage"
+            />
+          </div>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
+
     <!-- User Selection at Bottom -->
     <q-page-sticky position="bottom" :offset="[18, 18]">
       <q-card class="profile-selector-card">
@@ -419,12 +597,14 @@ const $q = useQuasar()
 const activeTab = ref('find')
 const loading = ref(false)
 const loadingRequests = ref(false)
+const loadingOutgoing = ref(false)
 const loadingMatched = ref(false)
 const error = ref(false)
 const errorMessage = ref('')
 const noLoadCurveData = ref(false)
 const partners = ref([])
 const pendingRequests = ref([])
+const outgoingRequests = ref([])
 const matchedConnections = ref([])
 const selectedUserId = ref(null)
 const userOptions = ref([])
@@ -434,6 +614,13 @@ const totalMatches = ref(0)
 const detailDialog = ref(false)
 const selectedMatch = ref(null)
 const processingRequestId = ref(null)
+const chatDialog = ref(false)
+const selectedChatGroup = ref(null)
+const chatMessages = ref([])
+const newMessage = ref('')
+const loadingChat = ref(false)
+const sendingMessage = ref(false)
+const chatContainer = ref(null)
 
 const totalPages = computed(() => Math.ceil(totalMatches.value / pageSize.value))
 
@@ -473,10 +660,15 @@ async function loadPendingRequests() {
   loadingRequests.value = true
   try {
     const res = await api.get(`/users/${selectedUserId.value}/pending-requests`)
-    pendingRequests.value = res.data.pendingRequests || []
+    const allRequests = res.data.pendingRequests || []
+    
+    // Split into incoming (where current user is user2) and outgoing (where current user is user1)
+    pendingRequests.value = allRequests.filter(req => req.user2.id === selectedUserId.value)
+    outgoingRequests.value = allRequests.filter(req => req.user1.id === selectedUserId.value)
   } catch (err) {
     console.error('Failed to load pending requests', err)
     pendingRequests.value = []
+    outgoingRequests.value = []
   } finally {
     loadingRequests.value = false
   }
@@ -597,8 +789,8 @@ async function connectWithPartner(match) {
         caption: 'They will be notified of your interest in energy sharing.'
       })
       
-      // Switch to Requests tab to show the outgoing request
-      activeTab.value = 'requests'
+      // Switch to Outgoing Requests tab to show the sent request
+      activeTab.value = 'outgoing'
     }
     
     detailDialog.value = false
@@ -676,6 +868,37 @@ async function rejectRequest(request) {
   })
 }
 
+async function cancelOutgoingRequest(request) {
+  $q.dialog({
+    title: 'Cancel Request',
+    message: `Are you sure you want to cancel your connection request to ${getPartnerInfo(request).name}?`,
+    cancel: true,
+    persistent: true
+  }).onOk(async () => {
+    try {
+      await api.post(`/sharing-groups/${request.id}/reject`, {
+        userId: selectedUserId.value
+      })
+      
+      $q.notify({
+        type: 'info',
+        message: 'Connection request cancelled',
+        caption: 'The request has been removed.'
+      })
+      
+      // Refresh all data
+      await refreshAll()
+    } catch (err) {
+      $q.notify({
+        type: 'negative',
+        message: 'Failed to cancel request',
+        caption: err.response?.data?.message || 'Please try again later'
+      })
+      console.error('Failed to cancel request', err)
+    }
+  })
+}
+
 function getPartnerInfo(sharingGroup) {
   // Determine which user is the partner (not the current user)
   if (sharingGroup.user1.id === selectedUserId.value) {
@@ -721,6 +944,133 @@ async function selectProfile(userId) {
   localStorage.setItem('wthack_current_user_id', userId.toString())
   // Refresh all data
   await refreshAll()
+}
+
+async function openChat(sharingGroup) {
+  selectedChatGroup.value = sharingGroup
+  chatDialog.value = true
+  await loadChatMessages()
+}
+
+async function loadChatMessages() {
+  if (!selectedChatGroup.value) return
+
+  loadingChat.value = true
+  try {
+    const res = await api.get(`/sharing-groups/${selectedChatGroup.value.id}/chat`, {
+      params: {
+        requesterId: selectedUserId.value
+      }
+    })
+    chatMessages.value = res.data.messages || []
+    
+    // Scroll to bottom after messages load
+    setTimeout(() => {
+      scrollChatToBottom()
+    }, 100)
+  } catch (err) {
+    console.error('Failed to load chat messages', err)
+    $q.notify({
+      type: 'negative',
+      message: 'Failed to load chat messages',
+      caption: err.response?.data?.message || 'Please try again'
+    })
+  } finally {
+    loadingChat.value = false
+  }
+}
+
+async function sendMessage() {
+  if (!newMessage.value.trim() || !selectedChatGroup.value) return
+
+  sendingMessage.value = true
+  try {
+    await api.post(`/sharing-groups/${selectedChatGroup.value.id}/chat`, {
+      senderId: selectedUserId.value,
+      messageText: newMessage.value.trim()
+    })
+
+    // Clear input
+    newMessage.value = ''
+
+    // Reload messages
+    await loadChatMessages()
+
+    $q.notify({
+      type: 'positive',
+      message: 'Message sent',
+      timeout: 1000
+    })
+  } catch (err) {
+    console.error('Failed to send message', err)
+    $q.notify({
+      type: 'negative',
+      message: 'Failed to send message',
+      caption: err.response?.data?.message || 'Please try again'
+    })
+  } finally {
+    sendingMessage.value = false
+  }
+}
+
+async function rejectFromChat() {
+  if (!selectedChatGroup.value) return
+
+  $q.dialog({
+    title: 'Reject from Chat',
+    message: `Are you sure you want to reject the connection request from ${getPartnerInfo(selectedChatGroup.value).name}?`,
+    cancel: true,
+    persistent: true
+  }).onOk(async () => {
+    try {
+      await api.post(`/sharing-groups/${selectedChatGroup.value.id}/reject-from-chat`, {
+        userId: selectedUserId.value
+      })
+
+      $q.notify({
+        type: 'info',
+        message: 'Connection request rejected',
+        caption: 'The request has been removed.'
+      })
+
+      // Close chat dialog
+      chatDialog.value = false
+      selectedChatGroup.value = null
+
+      // Refresh all data
+      await refreshAll()
+    } catch (err) {
+      $q.notify({
+        type: 'negative',
+        message: 'Failed to reject request',
+        caption: err.response?.data?.message || 'Please try again later'
+      })
+      console.error('Failed to reject from chat', err)
+    }
+  })
+}
+
+function scrollChatToBottom() {
+  if (chatContainer.value) {
+    const container = chatContainer.value.$el || chatContainer.value
+    container.scrollTop = container.scrollHeight
+  }
+}
+
+function formatMessageTime(dateString) {
+  if (!dateString) return ''
+  const date = new Date(dateString)
+  const now = new Date()
+  const diffMs = now - date
+  const diffMins = Math.floor(diffMs / 60000)
+  
+  if (diffMins < 1) return 'Just now'
+  if (diffMins < 60) return `${diffMins}m ago`
+  
+  const diffHours = Math.floor(diffMins / 60)
+  if (diffHours < 24) return `${diffHours}h ago`
+  
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 onMounted(async () => {
@@ -851,6 +1201,61 @@ onMounted(async () => {
   transition: transform 0.5s ease;
 }
 
+/* Chat Styles */
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.message-wrapper {
+  display: flex;
+  width: 100%;
+}
+
+.message-wrapper.message-own {
+  justify-content: flex-end;
+}
+
+.message-wrapper.message-other {
+  justify-content: flex-start;
+}
+
+.message-bubble {
+  max-width: 70%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  word-wrap: break-word;
+}
+
+.message-own .message-bubble {
+  background: #e0e0e0;
+  color: #333;
+  border-bottom-right-radius: 4px;
+}
+
+.message-other .message-bubble {
+  background: #1976d2;
+  color: white;
+  border-bottom-left-radius: 4px;
+}
+
+.message-text {
+  font-size: 0.95rem;
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+
+.message-time {
+  font-size: 0.7rem;
+  opacity: 0.7;
+  text-align: right;
+}
+
+.message-other .message-time {
+  text-align: left;
+}
+
 @media (max-width: 640px) {
   .partners-grid {
     grid-template-columns: 1fr;
@@ -864,6 +1269,10 @@ onMounted(async () => {
   .profile-btn {
     min-width: 80px;
     font-size: 0.875rem;
+  }
+  
+  .message-bubble {
+    max-width: 85%;
   }
 }
 </style>
