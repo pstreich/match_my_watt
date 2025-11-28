@@ -72,7 +72,12 @@
   - _Requirements: 2.4, 9.1_
 
 - [ ] 3. Implement energy sharing calculation logic
-- [ ] 3.1 Create CalculationService with core calculation methods
+- [x] 3.1 Create CalculationService with core calculation methods
+
+
+
+
+
   - Implement calculateSharedEnergy to compute shared energy between two users
   - Implement calculatePotentialLoadCurve to compute post-sharing load curves
   - Implement calculateCostSavings using fixed pricing constants
