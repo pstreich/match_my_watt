@@ -81,12 +81,18 @@ public class MatchingService {
                     potentialPartner, requester, potential.getSharedLoadCurves(), false
                 );
 
-                // Calculate cost savings for both users
+                // Calculate cost savings for both users using their custom prices
                 double requesterSavings = calculationService.calculateCostSavings(
-                    requester.getNetLoadCurves(), requesterPotentialCurve
+                    requester.getNetLoadCurves(), 
+                    requesterPotentialCurve,
+                    requester.getBuyingPricePerKwh(),
+                    requester.getSellingPricePerKwh()
                 );
                 double partnerSavings = calculationService.calculateCostSavings(
-                    potentialPartner.getNetLoadCurves(), partnerPotentialCurve
+                    potentialPartner.getNetLoadCurves(), 
+                    partnerPotentialCurve,
+                    potentialPartner.getBuyingPricePerKwh(),
+                    potentialPartner.getSellingPricePerKwh()
                 );
 
                 // Create PartnerMatch DTO
@@ -104,6 +110,28 @@ public class MatchingService {
                     potentialPartner, requester, com.wthack.wthack.model.SharingGroupStatus.PROPOSED
                 ).isPresent();
                 match.setHasPendingRequest(hasPendingRequest);
+
+                // Calculate directional energy flow
+                double[] energyFlow = calculationService.calculateDirectionalEnergyFlow(
+                    requester.getNetLoadCurves(), potentialPartner.getNetLoadCurves()
+                );
+                match.setEnergyReceivedFromPartner(energyFlow[0]); // Energy requester receives from partner
+                match.setEnergySoldToPartner(energyFlow[1]); // Energy requester sells to partner
+
+                // Calculate Green Coins if requester is PRIVATE and partner is COMPANY
+                if (requester.getUserType() == com.wthack.wthack.model.UserType.PRIVATE && 
+                    potentialPartner.getUserType() == com.wthack.wthack.model.UserType.COMPANY) {
+                    
+                    Double greenCoinRate = potentialPartner.getGreenCoinRatePerKwh();
+                    if (greenCoinRate != null && greenCoinRate > 0) {
+                        // Calculate Green Coins: shareableEnergyKwh × company.greenCoinRatePerKwh
+                        double greenCoinsEarned = potential.getTotalShareableKwh() * greenCoinRate;
+                        
+                        match.setGreenCoinsEarned(greenCoinsEarned);
+                        match.setGreenCoinRate(greenCoinRate);
+                        match.setGreenCoinPromotionalText(potentialPartner.getGreenCoinPromotionalText());
+                    }
+                }
 
                 matches.add(match);
             }

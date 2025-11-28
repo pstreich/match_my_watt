@@ -4,7 +4,13 @@
       <div class="card-footer absolute-bottom text-white q-pa-md">
         <div class="row items-center justify-between">
           <div>
-            <div class="text-h6 ellipsis">{{ profile.name }} <span class="text-subtitle2">{{ profile.age }}</span></div>
+            <div class="text-h6 ellipsis">
+              {{ profile.name }} <span class="text-subtitle2">{{ profile.age }}</span>
+              <q-badge v-if="profile.userType === 'COMPANY'" color="blue-grey-8" class="q-ml-xs">
+                <q-icon name="business" size="xs" class="q-mr-xs" />
+                Company
+              </q-badge>
+            </div>
             <div class="text-caption ellipsis">Energy: {{ profile.energy }} kWh/mo • {{ profile.district }} • <span v-if="profile.pricePerKwh">€{{ Number(profile.pricePerKwh).toFixed(3) }}/kWh</span></div>
           </div>
           <div class="chip">

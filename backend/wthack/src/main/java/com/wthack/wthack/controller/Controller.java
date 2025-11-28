@@ -663,6 +663,138 @@ public class Controller {
 	}
 
 	/**
+	 * Update user profile (Green Coin settings for companies)
+	 * PUT /api/users/{userId}/profile
+	 * 
+	 * Requirements: 13.1, 13.2, 13.3, 13.4
+	 */
+	@PostMapping("/users/{userId}/profile")
+	public ResponseEntity<Map<String, Object>> updateUserProfile(
+			@PathVariable Long userId,
+			@RequestBody Map<String, Object> request) {
+		try {
+			// Validate user exists
+			User user = userRepository.findById(userId)
+					.orElseThrow(() -> new IllegalArgumentException("User with ID " + userId + " not found"));
+
+			// Update Green Coin settings if provided (only for companies)
+			if (request.containsKey("greenCoinRatePerKwh")) {
+				Object rateObj = request.get("greenCoinRatePerKwh");
+				
+				// Handle null value (clearing the rate)
+				if (rateObj == null) {
+					user.setGreenCoinRatePerKwh(null);
+				} else {
+					Double rate = null;
+					if (rateObj instanceof Number) {
+						rate = ((Number) rateObj).doubleValue();
+					} else if (rateObj instanceof String) {
+						try {
+							rate = Double.parseDouble((String) rateObj);
+						} catch (NumberFormatException e) {
+							return ResponseEntity.badRequest()
+									.body(createErrorResponse("Validation Error", 
+											"Green Coin rate must be a valid number", 
+											List.of("Invalid number format for greenCoinRatePerKwh")));
+						}
+					}
+					
+					// Validate rate is positive
+					if (rate != null && rate <= 0) {
+						return ResponseEntity.badRequest()
+								.body(createErrorResponse("Validation Error", 
+										"Green Coin rate must be a positive number", 
+										List.of("greenCoinRatePerKwh must be greater than 0")));
+					}
+					
+					user.setGreenCoinRatePerKwh(rate);
+				}
+			}
+
+			if (request.containsKey("greenCoinPromotionalText")) {
+				String promoText = (String) request.get("greenCoinPromotionalText");
+				
+				// Validate max length of 500 characters
+				if (promoText != null && promoText.length() > 500) {
+					return ResponseEntity.badRequest()
+							.body(createErrorResponse("Validation Error", 
+									"Promotional text exceeds maximum length", 
+									List.of("greenCoinPromotionalText must be 500 characters or less")));
+				}
+				
+				user.setGreenCoinPromotionalText(promoText);
+			}
+
+			// Update pricing configuration
+			if (request.containsKey("buyingPricePerKwh")) {
+				Object priceObj = request.get("buyingPricePerKwh");
+				if (priceObj != null) {
+					Double price = priceObj instanceof Number ? ((Number) priceObj).doubleValue() : null;
+					if (price != null && price <= 0) {
+						return ResponseEntity.badRequest()
+								.body(createErrorResponse("Validation Error", 
+										"Buying price must be positive", 
+										List.of("buyingPricePerKwh must be greater than 0")));
+					}
+					user.setBuyingPricePerKwh(price);
+				} else {
+					user.setBuyingPricePerKwh(null);
+				}
+			}
+
+			if (request.containsKey("sellingPricePerKwh")) {
+				Object priceObj = request.get("sellingPricePerKwh");
+				if (priceObj != null) {
+					Double price = priceObj instanceof Number ? ((Number) priceObj).doubleValue() : null;
+					if (price != null && price < 0) {
+						return ResponseEntity.badRequest()
+								.body(createErrorResponse("Validation Error", 
+										"Selling price cannot be negative", 
+										List.of("sellingPricePerKwh must be 0 or greater")));
+					}
+					user.setSellingPricePerKwh(price);
+				} else {
+					user.setSellingPricePerKwh(null);
+				}
+			}
+
+			if (request.containsKey("sharingPricePerKwh")) {
+				Object priceObj = request.get("sharingPricePerKwh");
+				if (priceObj != null) {
+					Double price = priceObj instanceof Number ? ((Number) priceObj).doubleValue() : null;
+					if (price != null && price < 0) {
+						return ResponseEntity.badRequest()
+								.body(createErrorResponse("Validation Error", 
+										"Sharing price cannot be negative", 
+										List.of("sharingPricePerKwh must be 0 or greater")));
+					}
+					user.setSharingPricePerKwh(price);
+				} else {
+					user.setSharingPricePerKwh(null);
+				}
+			}
+
+			// Save updated user
+			User savedUser = userRepository.save(user);
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("success", true);
+			response.put("message", "User profile updated successfully");
+			response.put("user", toDto(savedUser));
+
+			return ResponseEntity.ok(response);
+
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND)
+					.body(createErrorResponse("Not Found", e.getMessage(), List.of(e.getMessage())));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(createErrorResponse("Error", "Failed to update user profile", 
+							List.of(e.getMessage())));
+		}
+	}
+
+	/**
 	 * Helper method to create error response
 	 */
 	private Map<String, Object> createErrorResponse(String error, String message, List<String> details) {
@@ -690,12 +822,14 @@ public class Controller {
 		user1Dto.put("name", group.getUser1().getName());
 		user1Dto.put("district", group.getUser1().getDistrict());
 		user1Dto.put("photoUrl", group.getUser1().getPhotoUrl());
+		user1Dto.put("userType", group.getUser1().getUserType() != null ? group.getUser1().getUserType().toString() : "PRIVATE");
 		
 		Map<String, Object> user2Dto = new HashMap<>();
 		user2Dto.put("id", group.getUser2().getId());
 		user2Dto.put("name", group.getUser2().getName());
 		user2Dto.put("district", group.getUser2().getDistrict());
 		user2Dto.put("photoUrl", group.getUser2().getPhotoUrl());
+		user2Dto.put("userType", group.getUser2().getUserType() != null ? group.getUser2().getUserType().toString() : "PRIVATE");
 		
 		dto.put("user1", user1Dto);
 		dto.put("user2", user2Dto);
@@ -726,12 +860,22 @@ public class Controller {
 		partnerDto.put("district", partner.getDistrict());
 		partnerDto.put("photoUrl", partner.getPhotoUrl());
 		partnerDto.put("meteringPointCode", partner.getMeteringPointCode());
+		partnerDto.put("userType", partner.getUserType() != null ? partner.getUserType().toString() : "PRIVATE");
 		
 		dto.put("partner", partnerDto);
 		dto.put("shareableEnergyKwh", match.getShareableEnergyKwh());
 		dto.put("requesterSavings", match.getRequesterSavings());
 		dto.put("partnerSavings", match.getPartnerSavings());
 		dto.put("hasPendingRequest", match.isHasPendingRequest());
+		
+		// Green Coin information (if applicable)
+		dto.put("greenCoinsEarned", match.getGreenCoinsEarned());
+		dto.put("greenCoinRate", match.getGreenCoinRate());
+		dto.put("greenCoinPromotionalText", match.getGreenCoinPromotionalText());
+		
+		// Directional energy flow
+		dto.put("energyReceivedFromPartner", match.getEnergyReceivedFromPartner());
+		dto.put("energySoldToPartner", match.getEnergySoldToPartner());
 		
 		// Convert load curves to simple format
 		dto.put("requesterPotentialCurve", loadCurvesToDto(match.getRequesterPotentialCurve()));
@@ -849,6 +993,12 @@ public class Controller {
 		dto.put("photoUrl", u.getPhotoUrl());
 		dto.put("pricePerKwh", PricingConstants.CONSUMPTION_PRICE_PER_KWH);
 		dto.put("meteringPointCode", u.getMeteringPointCode());
+		dto.put("userType", u.getUserType() != null ? u.getUserType().toString() : "PRIVATE");
+		dto.put("greenCoinRatePerKwh", u.getGreenCoinRatePerKwh());
+		dto.put("greenCoinPromotionalText", u.getGreenCoinPromotionalText());
+		dto.put("buyingPricePerKwh", u.getBuyingPricePerKwh());
+		dto.put("sellingPricePerKwh", u.getSellingPricePerKwh());
+		dto.put("sharingPricePerKwh", u.getSharingPricePerKwh());
 		dto.put("netLoadCurves", u.getNetLoadCurves());
 		dto.put("consumptionEntries", cons);
 		dto.put("productionEntries", prod);

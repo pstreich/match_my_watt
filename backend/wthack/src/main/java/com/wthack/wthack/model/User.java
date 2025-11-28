@@ -12,6 +12,8 @@ import jakarta.persistence.ElementCollection;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.EnumType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +32,27 @@ public class User {
     private String district;
     private String photoUrl;
     private String meteringPointCode;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private UserType userType = UserType.PRIVATE; // Default to PRIVATE
+
+    // Company-specific fields (null for private users)
+    @Column(nullable = true)
+    private Double greenCoinRatePerKwh; // Green Coins offered per kWh shared
+
+    @Column(nullable = true, length = 500)
+    private String greenCoinPromotionalText; // Description of what can be redeemed (max 500 chars)
+
+    // Pricing configuration (nullable - uses defaults from PricingConstants if not set)
+    @Column(nullable = true)
+    private Double buyingPricePerKwh; // Price user pays for consumption (default: 0.25)
+    
+    @Column(nullable = true)
+    private Double sellingPricePerKwh; // Price user receives for production fed to grid (default: 0.04)
+    
+    @Column(nullable = true)
+    private Double sharingPricePerKwh; // Price for shared energy (default: 0.15)
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "net_load_curves", joinColumns = @JoinColumn(name = "user_id"))
@@ -57,6 +80,16 @@ public class User {
         this.energy = energy;
         this.district = district;
         this.photoUrl = photoUrl;
+        this.userType = UserType.PRIVATE; // Default to PRIVATE
+    }
+
+    public User(String name, int age, int energy, String district, String photoUrl, UserType userType) {
+        this.name = name;
+        this.age = age;
+        this.energy = energy;
+        this.district = district;
+        this.photoUrl = photoUrl;
+        this.userType = userType;
     }
 
     public Long getId() { return id; }
@@ -85,4 +118,22 @@ public class User {
 
     public List<LoadCurve> getPotentialLoadCurves() { return potentialLoadCurves; }
     public void setPotentialLoadCurves(List<LoadCurve> potentialLoadCurves) { this.potentialLoadCurves = potentialLoadCurves; }
+
+    public UserType getUserType() { return userType; }
+    public void setUserType(UserType userType) { this.userType = userType; }
+
+    public Double getGreenCoinRatePerKwh() { return greenCoinRatePerKwh; }
+    public void setGreenCoinRatePerKwh(Double greenCoinRatePerKwh) { this.greenCoinRatePerKwh = greenCoinRatePerKwh; }
+
+    public String getGreenCoinPromotionalText() { return greenCoinPromotionalText; }
+    public void setGreenCoinPromotionalText(String greenCoinPromotionalText) { this.greenCoinPromotionalText = greenCoinPromotionalText; }
+
+    public Double getBuyingPricePerKwh() { return buyingPricePerKwh; }
+    public void setBuyingPricePerKwh(Double buyingPricePerKwh) { this.buyingPricePerKwh = buyingPricePerKwh; }
+
+    public Double getSellingPricePerKwh() { return sellingPricePerKwh; }
+    public void setSellingPricePerKwh(Double sellingPricePerKwh) { this.sellingPricePerKwh = sellingPricePerKwh; }
+
+    public Double getSharingPricePerKwh() { return sharingPricePerKwh; }
+    public void setSharingPricePerKwh(Double sharingPricePerKwh) { this.sharingPricePerKwh = sharingPricePerKwh; }
 }

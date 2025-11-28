@@ -51,12 +51,22 @@
 
 <script setup>
 import { onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { api } from 'boot/axios'
 
-const router = useRouter()
-
-// Automatically redirect to partners page on mount
-onMounted(() => {
-  router.push('/partners')
+// Set Charel as default user on mount if no user is selected
+onMounted(async () => {
+  const currentUserId = localStorage.getItem('wthack_current_user_id')
+  
+  if (!currentUserId) {
+    try {
+      const res = await api.get('/profiles')
+      const charelUser = res.data.find(u => u.name === 'Charel')
+      if (charelUser) {
+        localStorage.setItem('wthack_current_user_id', String(charelUser.id))
+      }
+    } catch (err) {
+      console.error('Failed to load default user', err)
+    }
+  }
 })
 </script>

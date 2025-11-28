@@ -55,8 +55,8 @@
     </div>
 
     <!-- Chat Dialog (same as in PartnersPage) -->
-    <q-dialog v-model="chatDialog" position="right" maximized>
-      <q-card style="width: 100%; max-width: 500px; height: 100%;" class="column">
+    <q-dialog v-model="chatDialog" position="right" maximized :z-index="9999">
+      <q-card style="width: 100%; max-width: 500px; height: 100%; z-index: 10000;" class="column">
         <q-card-section class="row items-center q-pb-none bg-primary text-white">
           <q-avatar size="40px" class="q-mr-sm">
             <img v-if="selectedConversation" :src="selectedConversation.partner.photoUrl" />

@@ -275,3 +275,61 @@
 
 - [ ] 9. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 10. Implement user type distinction and Green Coin incentive system
+- [x] 10.1 Add UserType enum and update User model
+
+
+
+
+
+  - Create UserType enum with PRIVATE and COMPANY values
+  - Add userType field to User entity
+  - Add greenCoinRatePerKwh field (nullable, for companies only)
+  - Add greenCoinPromotionalText field (nullable, max 500 chars, for companies only)
+  - Update DataLoader to create mix of private users and company users
+  - _Requirements: 12.1, 12.2, 13.1, 13.2, 13.3, 13.4_
+
+- [x] 10.2 Update MatchingService to calculate Green Coin rewards
+
+
+
+
+
+  - Modify findPotentialPartners to detect private-to-company matches
+  - Calculate Green Coins earned: shareableEnergyKwh × company.greenCoinRatePerKwh
+  - Populate greenCoinsEarned, greenCoinRate, and greenCoinPromotionalText in PartnerMatch DTO
+  - Only calculate Green Coins when requester is PRIVATE and partner is COMPANY
+  - _Requirements: 14.3, 14.5_
+
+- [x] 10.3 Update UI to display user types and Green Coin information
+
+
+
+
+
+
+  - Add user type badge/indicator on partner cards (company icon for companies)
+  - Display Green Coin rate and promotional text for company partners
+  - Show total Green Coins earned in savings breakdown
+  - Highlight Green Coin incentives prominently for company matches
+  - Add Green Coin icon/visual element to make it stand out
+  - _Requirements: 12.3, 12.4, 14.1, 14.2, 14.4_
+
+- [x] 10.4 Add profile editing for companies to set Green Coin incentives
+
+
+
+
+  - Add form fields for Green Coin rate (companies only)
+  - Add textarea for promotional text (companies only, max 500 chars)
+  - Validate Green Coin rate is positive number
+  - Save Green Coin settings to user profile
+  - _Requirements: 13.1, 13.2, 13.3, 13.4_
+
+- [ ]* 10.5 Write unit tests for Green Coin calculations
+  - Test Green Coin calculation for private-to-company matches
+  - Test that Green Coins are not calculated for private-to-private matches
+  - Test that Green Coins are not calculated for company-to-company matches
+  - Test validation of Green Coin rate
+  - _Requirements: 14.5_

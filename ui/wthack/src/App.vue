@@ -2,7 +2,9 @@
   <q-layout view="lHh Lpr lFf">
     <q-header elevated class="app-header bg-primary text-white">
       <q-toolbar>
-        <q-toolbar-title class="text-white" />
+        <q-toolbar-title class="text-white">
+          <span class="app-title">Match my Watt</span>
+        </q-toolbar-title>
 
         <div class="nav-buttons">
           <q-btn flat dense to="/" label="Home" icon="home" class="text-white" />

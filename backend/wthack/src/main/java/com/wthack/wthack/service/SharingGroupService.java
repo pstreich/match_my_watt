@@ -98,12 +98,18 @@ public class SharingGroupService {
             partner, requester, potential.getSharedLoadCurves()
         );
 
-        // Calculate cost savings for both users
+        // Calculate cost savings for both users using their custom prices
         double requesterSavings = calculationService.calculateCostSavings(
-            requester.getNetLoadCurves(), requesterPotentialCurve
+            requester.getNetLoadCurves(), 
+            requesterPotentialCurve,
+            requester.getBuyingPricePerKwh(),
+            requester.getSellingPricePerKwh()
         );
         double partnerSavings = calculationService.calculateCostSavings(
-            partner.getNetLoadCurves(), partnerPotentialCurve
+            partner.getNetLoadCurves(), 
+            partnerPotentialCurve,
+            partner.getBuyingPricePerKwh(),
+            partner.getSellingPricePerKwh()
         );
 
         // Create sharing group with PROPOSED status

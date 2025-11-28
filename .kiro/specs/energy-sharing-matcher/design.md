@@ -114,6 +114,13 @@ Performs energy sharing calculations and benefit projections.
 - Savings for consumer: (25 - 15) = 10 cents per shared kWh
 - Savings for producer: (15 - 4) = 11 cents per shared kWh
 
+**Green Coin Logic:**
+- Only applicable when a PRIVATE user shares energy with a COMPANY user
+- Green Coins earned = shareableEnergyKwh × company.greenCoinRatePerKwh
+- Green Coins are in addition to monetary savings
+- Companies set their own Green Coin rate to incentivize sharing
+- Private users see both monetary savings AND Green Coin rewards when viewing company partners
+
 ### 5. ChatService
 
 Manages chat functionality for proposed sharing groups.
@@ -247,6 +254,12 @@ public class PartnerMatch {
     private double partnerSavings;
     private List<LoadCurve> requesterPotentialCurve;
     private List<LoadCurve> partnerPotentialCurve;
+    private boolean hasPendingRequest;
+    
+    // Green Coin fields (only populated when partner is a company and requester is private)
+    private Double greenCoinsEarned; // Total Green Coins for the sharing period
+    private Double greenCoinRate; // Rate per kWh
+    private String greenCoinPromotionalText; // Company's promotional message
 }
 ```
 

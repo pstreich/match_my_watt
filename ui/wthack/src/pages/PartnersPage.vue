@@ -82,10 +82,23 @@
               Sent Request
             </q-badge>
           </div>
+          <!-- User Type Badge -->
+          <div v-if="match.partner.userType === 'COMPANY'" class="absolute-bottom-left q-pa-sm">
+            <q-badge color="blue-grey-8" class="text-bold">
+              <q-icon name="business" size="xs" class="q-mr-xs" />
+              Company
+            </q-badge>
+          </div>
         </q-img>
 
         <q-card-section>
-          <div class="text-h6">{{ match.partner.name }}</div>
+          <div class="text-h6">
+            {{ match.partner.name }}
+            <q-badge v-if="match.partner.userType === 'COMPANY'" color="blue-grey-8" class="q-ml-xs">
+              <q-icon name="business" size="xs" class="q-mr-xs" />
+              Company
+            </q-badge>
+          </div>
           <div class="text-caption text-grey-7 q-mb-sm">
             {{ match.partner.district }} • Age {{ match.partner.age }}
           </div>
@@ -93,16 +106,30 @@
           <q-separator class="q-my-sm" />
 
           <!-- Savings Information -->
-          <div class="savings-section">
+          <div class="savings-section" :class="{ 'green-coin-highlight': match.greenCoinsEarned }">
             <div class="text-subtitle2 text-primary q-mb-xs">
               💰 Your Potential Savings
             </div>
-            <div class="savings-amount text-bold text-positive">
-              €{{ formatMoney(match.requesterSavings) }}/year
+            <div class="savings-amount text-bold" style="color: #21ba45;">
+              €{{ formatMoney(Math.abs(match.requesterSavings)) }}/year
+            </div>
+
+            <!-- Green Coin Information -->
+            <div v-if="match.greenCoinsEarned" class="green-coin-section q-mt-sm">
+              <div class="green-coin-badge">
+                <q-icon name="toll" color="amber" size="sm" class="q-mr-xs" />
+                <span class="text-bold text-amber-9">+{{ formatGreenCoins(match.greenCoinsEarned) }} Green Coins</span>
+              </div>
+              <div class="text-caption text-grey-8 q-mt-xs">
+                Earn {{ formatGreenCoins(match.greenCoinRate) }} Green Coins per kWh shared
+              </div>
+              <div v-if="match.greenCoinPromotionalText" class="text-caption text-grey-7 q-mt-xs" style="font-style: italic;">
+                "{{ match.greenCoinPromotionalText }}"
+              </div>
             </div>
 
             <div class="text-caption text-grey-7 q-mt-sm">
-              Partner saves: €{{ formatMoney(match.partnerSavings) }}/year
+              Partner saves: <span style="color: #21ba45;">€{{ formatMoney(Math.abs(match.partnerSavings)) }}/year</span>
             </div>
           </div>
 
@@ -113,6 +140,14 @@
             <div class="detail-row">
               <q-icon name="bolt" color="amber" size="xs" />
               <span class="text-caption">Shareable Energy: {{ formatEnergy(match.shareableEnergyKwh) }} kWh/year</span>
+            </div>
+            <div v-if="match.energyReceivedFromPartner > 0" class="detail-row">
+              <q-icon name="arrow_downward" color="green" size="xs" />
+              <span class="text-caption">You receive: {{ formatEnergy(match.energyReceivedFromPartner) }} kWh/year</span>
+            </div>
+            <div v-if="match.energySoldToPartner > 0" class="detail-row">
+              <q-icon name="arrow_upward" color="blue" size="xs" />
+              <span class="text-caption">You sell: {{ formatEnergy(match.energySoldToPartner) }} kWh/year</span>
             </div>
           </div>
         </q-card-section>
@@ -172,7 +207,13 @@
                 <img :src="getPartnerInfo(request).photoUrl" />
               </q-avatar>
               <div class="col">
-                <div class="text-h6">{{ getPartnerInfo(request).name }}</div>
+                <div class="text-h6">
+                  {{ getPartnerInfo(request).name }}
+                  <q-badge v-if="getPartnerInfo(request).userType === 'COMPANY'" color="blue-grey-8" class="q-ml-xs">
+                    <q-icon name="business" size="xs" class="q-mr-xs" />
+                    Company
+                  </q-badge>
+                </div>
                 <div class="text-caption text-grey-7">
                   {{ getPartnerInfo(request).district }}
                 </div>
@@ -192,11 +233,11 @@
                 </div>
                 <div class="col">
                   <div class="text-caption text-grey-7">Your Savings</div>
-                  <div class="text-bold text-positive">€{{ formatMoney(getUserSavings(request)) }}/year</div>
+                  <div class="text-bold" style="color: #21ba45;">€{{ formatMoney(Math.abs(getUserSavings(request))) }}/year</div>
                 </div>
                 <div class="col">
                   <div class="text-caption text-grey-7">Partner Savings</div>
-                  <div class="text-bold text-positive">€{{ formatMoney(getPartnerSavings(request)) }}/year</div>
+                  <div class="text-bold" style="color: #21ba45;">€{{ formatMoney(Math.abs(getPartnerSavings(request))) }}/year</div>
                 </div>
               </div>
             </q-card-section>
@@ -260,7 +301,13 @@
                 <img :src="getPartnerInfo(request).photoUrl" />
               </q-avatar>
               <div class="col">
-                <div class="text-h6">{{ getPartnerInfo(request).name }}</div>
+                <div class="text-h6">
+                  {{ getPartnerInfo(request).name }}
+                  <q-badge v-if="getPartnerInfo(request).userType === 'COMPANY'" color="blue-grey-8" class="q-ml-xs">
+                    <q-icon name="business" size="xs" class="q-mr-xs" />
+                    Company
+                  </q-badge>
+                </div>
                 <div class="text-caption text-grey-7">
                   {{ getPartnerInfo(request).district }}
                 </div>
@@ -284,11 +331,11 @@
                 </div>
                 <div class="col">
                   <div class="text-caption text-grey-7">Your Savings</div>
-                  <div class="text-bold text-positive">€{{ formatMoney(getUserSavings(request)) }}/year</div>
+                  <div class="text-bold" style="color: #21ba45;">€{{ formatMoney(Math.abs(getUserSavings(request))) }}/year</div>
                 </div>
                 <div class="col">
                   <div class="text-caption text-grey-7">Partner Savings</div>
-                  <div class="text-bold text-positive">€{{ formatMoney(getPartnerSavings(request)) }}/year</div>
+                  <div class="text-bold" style="color: #21ba45;">€{{ formatMoney(Math.abs(getPartnerSavings(request))) }}/year</div>
                 </div>
               </div>
             </q-card-section>
@@ -342,7 +389,13 @@
                 <img :src="getPartnerInfo(connection).photoUrl" />
               </q-avatar>
               <div class="col">
-                <div class="text-h6">{{ getPartnerInfo(connection).name }}</div>
+                <div class="text-h6">
+                  {{ getPartnerInfo(connection).name }}
+                  <q-badge v-if="getPartnerInfo(connection).userType === 'COMPANY'" color="blue-grey-8" class="q-ml-xs">
+                    <q-icon name="business" size="xs" class="q-mr-xs" />
+                    Company
+                  </q-badge>
+                </div>
                 <div class="text-caption text-grey-7">
                   {{ getPartnerInfo(connection).district }}
                 </div>
@@ -363,11 +416,11 @@
                 </div>
                 <div class="col">
                   <div class="text-caption text-grey-7">Your Savings</div>
-                  <div class="text-bold text-positive">€{{ formatMoney(getUserSavings(connection)) }}/year</div>
+                  <div class="text-bold" style="color: #21ba45;">€{{ formatMoney(Math.abs(getUserSavings(connection))) }}/year</div>
                 </div>
                 <div class="col">
                   <div class="text-caption text-grey-7">Partner Savings</div>
-                  <div class="text-bold text-positive">€{{ formatMoney(getPartnerSavings(connection)) }}/year</div>
+                  <div class="text-bold" style="color: #21ba45;">€{{ formatMoney(Math.abs(getPartnerSavings(connection))) }}/year</div>
                 </div>
               </div>
             </q-card-section>
@@ -392,10 +445,16 @@
             </q-avatar>
             <div class="text-h6 q-mt-sm">{{ selectedMatch.partner.name }}</div>
             <div class="text-caption text-grey-7">{{ selectedMatch.partner.district }}</div>
-            <q-badge v-if="selectedMatch.hasPendingRequest" color="orange" class="q-mt-sm">
-              <q-icon name="mail" size="xs" class="q-mr-xs" />
-              This partner has sent you a request
-            </q-badge>
+            <div class="q-mt-xs">
+              <q-badge v-if="selectedMatch.partner.userType === 'COMPANY'" color="blue-grey-8">
+                <q-icon name="business" size="xs" class="q-mr-xs" />
+                Company Partner
+              </q-badge>
+              <q-badge v-if="selectedMatch.hasPendingRequest" color="orange" class="q-mt-sm">
+                <q-icon name="mail" size="xs" class="q-mr-xs" />
+                This partner has sent you a request
+              </q-badge>
+            </div>
           </div>
 
           <q-separator class="q-my-md" />
@@ -411,8 +470,8 @@
                   <q-item-label caption>By sharing energy with {{ selectedMatch.partner.name }}</q-item-label>
                 </q-item-section>
                 <q-item-section side>
-                  <q-item-label class="text-positive text-bold text-h6">
-                    €{{ formatMoney(selectedMatch.requesterSavings) }}
+                  <q-item-label class="text-bold text-h6" style="color: #21ba45;">
+                    €{{ formatMoney(Math.abs(selectedMatch.requesterSavings)) }}
                   </q-item-label>
                 </q-item-section>
               </q-item>
@@ -423,8 +482,8 @@
                   <q-item-label caption>{{ selectedMatch.partner.name }}'s benefit</q-item-label>
                 </q-item-section>
                 <q-item-section side>
-                  <q-item-label class="text-positive text-bold text-h6">
-                    €{{ formatMoney(selectedMatch.partnerSavings) }}
+                  <q-item-label class="text-bold text-h6" style="color: #21ba45;">
+                    €{{ formatMoney(Math.abs(selectedMatch.partnerSavings)) }}
                   </q-item-label>
                 </q-item-section>
               </q-item>
@@ -447,12 +506,43 @@
                   <q-item-label caption>Total benefit for both parties</q-item-label>
                 </q-item-section>
                 <q-item-section side>
-                  <q-item-label class="text-positive text-bold text-h6">
-                    €{{ formatMoney(selectedMatch.requesterSavings + selectedMatch.partnerSavings) }}
+                  <q-item-label class="text-bold text-h6" style="color: #21ba45;">
+                    €{{ formatMoney(Math.abs(selectedMatch.requesterSavings) + Math.abs(selectedMatch.partnerSavings)) }}
                   </q-item-label>
                 </q-item-section>
               </q-item>
+
+              <!-- Green Coin Rewards -->
+              <q-item v-if="selectedMatch.greenCoinsEarned" class="green-coin-item">
+                <q-item-section>
+                  <q-item-label class="text-bold">
+                    <q-icon name="toll" color="amber" size="sm" class="q-mr-xs" />
+                    Green Coin Rewards
+                  </q-item-label>
+                  <q-item-label caption>Bonus incentive from company partner</q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-item-label class="text-amber-9 text-bold text-h6">
+                    {{ formatGreenCoins(selectedMatch.greenCoinsEarned) }}
+                  </q-item-label>
+                  <q-item-label caption class="text-right">Green Coins/year</q-item-label>
+                </q-item-section>
+              </q-item>
             </q-list>
+
+            <!-- Green Coin Promotional Text -->
+            <div v-if="selectedMatch.greenCoinPromotionalText" class="green-coin-promo q-mt-md">
+              <div class="text-subtitle2 text-bold q-mb-xs">
+                <q-icon name="toll" color="amber" size="sm" class="q-mr-xs" />
+                What You Can Redeem
+              </div>
+              <div class="promo-text">
+                {{ selectedMatch.greenCoinPromotionalText }}
+              </div>
+              <div class="text-caption text-grey-7 q-mt-xs">
+                Rate: {{ formatGreenCoins(selectedMatch.greenCoinRate) }} Green Coins per kWh shared
+              </div>
+            </div>
           </div>
 
           <div class="q-mt-md text-caption text-grey-7">
@@ -474,8 +564,8 @@
     </q-dialog>
 
     <!-- Chat Dialog -->
-    <q-dialog v-model="chatDialog" position="right" maximized>
-      <q-card style="width: 100%; max-width: 500px; height: 100%;" class="column">
+    <q-dialog v-model="chatDialog" position="right" maximized :z-index="9999">
+      <q-card style="width: 100%; max-width: 500px; height: 100%; z-index: 10000;" class="column">
         <q-card-section class="row items-center q-pb-none bg-primary text-white">
           <q-avatar size="40px" class="q-mr-sm">
             <img v-if="selectedChatGroup" :src="getPartnerInfo(selectedChatGroup).photoUrl" />
@@ -705,16 +795,10 @@ async function loadPartners() {
       }
     })
 
-    // Filter out partners who are already in pending requests or matched connections
-    const pendingPartnerIds = new Set(pendingRequests.value.map(req => getPartnerInfo(req).id))
-    const matchedPartnerIds = new Set(matchedConnections.value.map(conn => getPartnerInfo(conn).id))
-    
-    partners.value = (res.data.matches || []).filter(match => {
-      const partnerId = match.partner.id
-      return !pendingPartnerIds.has(partnerId) && !matchedPartnerIds.has(partnerId)
-    })
-    
-    totalMatches.value = partners.value.length
+    // Don't filter out partners - show all potential partners
+    // Sort by requester savings (ascending - lowest first)
+    partners.value = (res.data.matches || []).sort((a, b) => a.requesterSavings - b.requesterSavings)
+    totalMatches.value = res.data.totalMatches || partners.value.length
 
     // Check if user has no load curve data
     if (res.data.message && res.data.message.includes('no load curve data')) {
@@ -752,6 +836,11 @@ function formatEnergy(kwh) {
 
 function formatMoney(amount) {
   return amount.toFixed(2)
+}
+
+function formatGreenCoins(coins) {
+  if (coins === null || coins === undefined) return '0'
+  return coins.toFixed(2)
 }
 
 function viewPartnerDetail(match) {
@@ -1118,6 +1207,45 @@ onMounted(async () => {
   background: linear-gradient(135deg, #f5f7fa 0%, #e8f5e9 100%);
   padding: 12px;
   border-radius: 8px;
+}
+
+.savings-section.green-coin-highlight {
+  background: linear-gradient(135deg, #fff8e1 0%, #e8f5e9 100%);
+  border: 2px solid #ffc107;
+}
+
+.green-coin-section {
+  background: rgba(255, 193, 7, 0.1);
+  padding: 8px;
+  border-radius: 6px;
+  border-left: 3px solid #ffc107;
+}
+
+.green-coin-badge {
+  display: flex;
+  align-items: center;
+  font-size: 1.1rem;
+}
+
+.green-coin-item {
+  background: rgba(255, 193, 7, 0.08);
+  border-left: 4px solid #ffc107;
+}
+
+.green-coin-promo {
+  background: linear-gradient(135deg, #fff8e1 0%, #ffecb3 100%);
+  padding: 16px;
+  border-radius: 8px;
+  border: 2px solid #ffc107;
+}
+
+.promo-text {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: #424242;
+  padding: 8px;
+  background: white;
+  border-radius: 4px;
 }
 
 .savings-amount {

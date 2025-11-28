@@ -134,50 +134,50 @@ public class CalculationService {
     }
 
     /**
-     * Calculate cost savings from energy sharing.
-     * 
-     * Pricing logic:
-     * - Consumption (positive): User pays CONSUMPTION_PRICE_PER_KWH (25 cents)
-     * - Production fed to grid (negative): User receives FEED_IN_TARIFF_PER_KWH (4 cents)
-     * - Shared energy: SHARING_PRICE_PER_KWH (15 cents)
-     * 
-     * Savings calculation:
-     * - For each timestamp, calculate cost with original curve vs potential curve
-     * - Sum the differences
+     * Calculate cost savings from energy sharing using user-specific pricing.
      * 
      * @param originalCurves Original net load curves
      * @param potentialCurves Potential load curves after sharing
+     * @param buyingPrice Price user pays for consumption (uses default if null)
+     * @param sellingPrice Price user receives for production (uses default if null)
      * @return Total cost savings in EUR
      */
-    public double calculateCostSavings(List<LoadCurve> originalCurves, List<LoadCurve> potentialCurves) {
+    public double calculateCostSavings(List<LoadCurve> originalCurves, List<LoadCurve> potentialCurves,
+                                      Double buyingPrice, Double sellingPrice) {
         if (originalCurves == null || potentialCurves == null) {
             return 0.0;
         }
 
-        double originalCost = calculateTotalCost(originalCurves);
-        double potentialCost = calculateTotalCost(potentialCurves);
+        double originalCost = calculateTotalCost(originalCurves, buyingPrice, sellingPrice);
+        double potentialCost = calculateTotalCost(potentialCurves, buyingPrice, sellingPrice);
 
         return originalCost - potentialCost;
     }
 
     /**
-     * Calculate total cost for a set of load curves.
+     * Calculate total cost for a set of load curves using user-specific pricing.
      * 
      * @param loadCurves Load curves to calculate cost for
+     * @param buyingPrice Price user pays for consumption (uses default if null)
+     * @param sellingPrice Price user receives for production (uses default if null)
      * @return Total cost in EUR
      */
-    private double calculateTotalCost(List<LoadCurve> loadCurves) {
+    private double calculateTotalCost(List<LoadCurve> loadCurves, Double buyingPrice, Double sellingPrice) {
         double totalCost = 0.0;
+        
+        // Use custom prices or fall back to defaults
+        double consumptionPrice = (buyingPrice != null) ? buyingPrice : PricingConstants.CONSUMPTION_PRICE_PER_KWH;
+        double feedInPrice = (sellingPrice != null) ? sellingPrice : PricingConstants.FEED_IN_TARIFF_PER_KWH;
 
         for (LoadCurve curve : loadCurves) {
             double value = curve.getValue();
             
             if (value > 0) {
                 // Consumption: user pays
-                totalCost += value * PricingConstants.CONSUMPTION_PRICE_PER_KWH;
+                totalCost += value * consumptionPrice;
             } else if (value < 0) {
                 // Production: user receives (negative cost)
-                totalCost += value * PricingConstants.FEED_IN_TARIFF_PER_KWH;
+                totalCost += value * feedInPrice;
             }
             // value == 0: no cost
         }
@@ -206,6 +206,56 @@ public class CalculationService {
         }
 
         return aligned;
+    }
+
+    /**
+     * Calculate directional energy flow between two users.
+     * Returns an array where:
+     * [0] = energy received by user1 from user2 (when user1 has deficit and user2 has surplus)
+     * [1] = energy sold by user1 to user2 (when user1 has surplus and user2 has deficit)
+     * 
+     * @param user1LoadCurves First user's net load curves
+     * @param user2LoadCurves Second user's net load curves
+     * @return double array [energyReceived, energySold]
+     */
+    public double[] calculateDirectionalEnergyFlow(List<LoadCurve> user1LoadCurves, List<LoadCurve> user2LoadCurves) {
+        double energyReceived = 0.0; // Energy user1 receives from user2
+        double energySold = 0.0; // Energy user1 sells to user2
+        
+        if (user1LoadCurves == null || user2LoadCurves == null || 
+            user1LoadCurves.isEmpty() || user2LoadCurves.isEmpty()) {
+            return new double[]{0.0, 0.0};
+        }
+
+        // Get aligned timestamps
+        Map<LocalDateTime, Double> alignedUser1 = alignLoadCurves(user1LoadCurves);
+        Map<LocalDateTime, Double> alignedUser2 = alignLoadCurves(user2LoadCurves);
+
+        // Calculate directional flow at each timestamp
+        for (LocalDateTime timestamp : alignedUser1.keySet()) {
+            if (alignedUser2.containsKey(timestamp)) {
+                double value1 = alignedUser1.get(timestamp);
+                double value2 = alignedUser2.get(timestamp);
+
+                // value1 > 0 means user1 has deficit (needs energy)
+                // value1 < 0 means user1 has surplus (has energy to share)
+                // value2 > 0 means user2 has deficit (needs energy)
+                // value2 < 0 means user2 has surplus (has energy to share)
+
+                if (value1 > 0 && value2 < 0) {
+                    // User1 has deficit, User2 has surplus -> User1 receives from User2
+                    double shared = Math.min(Math.abs(value1), Math.abs(value2));
+                    energyReceived += shared;
+                } else if (value1 < 0 && value2 > 0) {
+                    // User1 has surplus, User2 has deficit -> User1 sells to User2
+                    double shared = Math.min(Math.abs(value1), Math.abs(value2));
+                    energySold += shared;
+                }
+                // If both have surplus or both have deficit, no sharing occurs
+            }
+        }
+
+        return new double[]{energyReceived, energySold};
     }
 
     /**

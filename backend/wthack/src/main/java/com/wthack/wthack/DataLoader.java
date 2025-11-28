@@ -1,6 +1,7 @@
 package com.wthack.wthack;
 
 import com.wthack.wthack.model.User;
+import com.wthack.wthack.model.UserType;
 import com.wthack.wthack.model.LoadCurve;
 import com.wthack.wthack.repository.UserRepository;
 import org.springframework.boot.CommandLineRunner;
@@ -26,11 +27,18 @@ public class DataLoader implements CommandLineRunner {
 
         List<User> users = new ArrayList<>();
 
-        users.add(new User("Thomas", 32, 420, "Esch", "https://picsum.photos/seed/thomas/400/600"));
-        users.add(new User("Pierre", 28, 250, "Esch", "https://picsum.photos/seed/pierre/400/600"));
-        users.add(new User("Charel", 40, 600, "Esch", "https://picsum.photos/seed/charel/400/600"));
-        users.add(new User("Shaka", 35, 300, "Esch", "https://picsum.photos/seed/shaka/400/600"));
-        users.add(new User("Lara", 29, 380, "Esch", "https://picsum.photos/seed/lara/400/600"));
+        // Create private users
+        users.add(new User("Thomas", 32, 420, "Esch", "https://picsum.photos/seed/thomas/400/600", UserType.PRIVATE));
+        users.add(new User("Pierre", 28, 250, "Esch", "https://picsum.photos/seed/pierre/400/600", UserType.PRIVATE));
+        users.add(new User("Lara", 29, 380, "Esch", "https://picsum.photos/seed/lara/400/600", UserType.PRIVATE));
+        users.add(new User("Charel", 40, 600, "Esch", "https://picsum.photos/seed/charel/400/600", UserType.PRIVATE));
+        users.add(new User("Shaka", 35, 300, "Esch", "https://picsum.photos/seed/shaka/400/600", UserType.PRIVATE));
+
+        // Create company user with Green Coin incentives
+        User salonMJ = new User("Salon MJ Coiffure", 45, 450, "Esch", "https://picsum.photos/seed/salonmj/400/600", UserType.COMPANY);
+        salonMJ.setGreenCoinRatePerKwh(1.0);
+        salonMJ.setGreenCoinPromotionalText("Get 10% off your haircut for every 10 Green Coins! Collect coins by sharing energy and enjoy beautiful hair with a sustainable twist.");
+        users.add(salonMJ);
 
         // Generate monthly mock load curves for each user for the year 2025
         // Net load curves represent the net energy (consumption - production)

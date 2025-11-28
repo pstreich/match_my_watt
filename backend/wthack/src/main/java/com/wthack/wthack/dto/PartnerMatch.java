@@ -15,6 +15,15 @@ public class PartnerMatch {
     private List<LoadCurve> requesterPotentialCurve;
     private List<LoadCurve> partnerPotentialCurve;
     private boolean hasPendingRequest; // True if this partner has already sent a request to the requester
+    
+    // Green Coin fields (only populated when partner is a company and requester is private)
+    private Double greenCoinsEarned; // Total Green Coins for the sharing period
+    private Double greenCoinRate; // Rate per kWh
+    private String greenCoinPromotionalText; // Company's promotional message
+    
+    // Directional energy flow
+    private double energyReceivedFromPartner; // kWh received from partner (when requester has deficit)
+    private double energySoldToPartner; // kWh sold to partner (when requester has surplus)
 
     public PartnerMatch() {}
 
@@ -83,5 +92,45 @@ public class PartnerMatch {
 
     public void setHasPendingRequest(boolean hasPendingRequest) {
         this.hasPendingRequest = hasPendingRequest;
+    }
+
+    public Double getGreenCoinsEarned() {
+        return greenCoinsEarned;
+    }
+
+    public void setGreenCoinsEarned(Double greenCoinsEarned) {
+        this.greenCoinsEarned = greenCoinsEarned;
+    }
+
+    public Double getGreenCoinRate() {
+        return greenCoinRate;
+    }
+
+    public void setGreenCoinRate(Double greenCoinRate) {
+        this.greenCoinRate = greenCoinRate;
+    }
+
+    public String getGreenCoinPromotionalText() {
+        return greenCoinPromotionalText;
+    }
+
+    public void setGreenCoinPromotionalText(String greenCoinPromotionalText) {
+        this.greenCoinPromotionalText = greenCoinPromotionalText;
+    }
+
+    public double getEnergyReceivedFromPartner() {
+        return energyReceivedFromPartner;
+    }
+
+    public void setEnergyReceivedFromPartner(double energyReceivedFromPartner) {
+        this.energyReceivedFromPartner = energyReceivedFromPartner;
+    }
+
+    public double getEnergySoldToPartner() {
+        return energySoldToPartner;
+    }
+
+    public void setEnergySoldToPartner(double energySoldToPartner) {
+        this.energySoldToPartner = energySoldToPartner;
     }
 }
