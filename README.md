@@ -1,10 +1,10 @@
-# WTHack - Smart Grid Matching
+# Match My Watt - Smart Grid Matching
 
 An energy-focused social matching application that connects energy consumers and producers for peer-to-peer energy trading and community energy sharing in Luxembourg.
 
 ## Overview
 
-**WTHack** is essentially a "Tinder for energy sharing" - a platform that allows users to browse profiles of other energy consumers/producers and match with them based on their energy consumption and production patterns. The application facilitates peer-to-peer energy trading and community energy sharing by connecting users with complementary energy profiles.
+**Match My Watt** is essentially a "Tinder for energy sharing" - a platform that allows users to browse profiles of other energy consumers/producers and match with them based on their energy consumption and production patterns. The application facilitates peer-to-peer energy trading and community energy sharing by connecting users with complementary energy profiles.
 
 ### Core Features
 
