@@ -9,9 +9,10 @@
           <div class="text-h5">{{ profile.name }} <span class="text-subtitle2">{{ profile.age }}</span></div>
           <div class="text-caption q-mt-sm">{{ profile.district }} • {{ profile.energy }} kWh/mo • <span v-if="profile.pricePerKwh">€{{ Number(profile.pricePerKwh).toFixed(3) }}/kWh</span></div>
 
-          <div class="q-mt-md">This is a more detailed view for the selected profile. You can add additional fields here (contact info, availability, notes).</div>
+          <div class="q-mt-md">Upload your load curve data below to find energy sharing partners and see how much you can save!</div>
           <div class="q-mt-lg row q-gutter-sm">
-            <q-btn color="primary" label="Connect" @click="connect" />
+            <q-btn color="primary" label="Find Partners" icon="bolt" to="/partners" />
+            <q-btn flat label="Connect" @click="connect" />
             <q-btn flat label="Message" @click="message" />
           </div>
         </q-card-section>

@@ -3,13 +3,15 @@
     <div class="text-h4 q-mt-md">Energy Sharing — Luxembourg</div>
 
     <div class="row q-mt-xl" style="gap:12px">
-      <q-btn to="/swipe" color="primary" label="Find Groups (Swipe)" icon="favorite" />
-      <q-btn to="/matches" color="secondary" label="Your Matches" icon="people" />
+      <q-btn to="/partners" color="primary" label="Find Partners" icon="bolt" />
+      <q-btn to="/swipe" color="secondary" label="Swipe Mode" icon="favorite" />
+      <q-btn to="/matches" color="accent" label="Your Matches" icon="people" />
     </div>
 
     <div class="q-mt-lg text-caption" style="max-width:640px; text-align:center">
-      Match with local people to create small energy-sharing groups in Luxembourg. Swipe through profiles
-      and like those you'd like to connect with.
+      Find energy sharing partners in your district and save money on your electricity bills. 
+      Upload your load curve data and discover people with complementary energy patterns.
+      See exactly how much you can save by sharing energy!
     </div>
   </q-page>
 </template>

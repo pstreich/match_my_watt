@@ -8,6 +8,7 @@ const routes = [
       { path: 'swipe', component: () => import('pages/SwipePage.vue') },
       { path: 'profile/:id', component: () => import('pages/ProfileDetail.vue') },
       { path: 'matches', component: () => import('pages/MatchesPage.vue') },
+      { path: 'partners', component: () => import('pages/PartnersPage.vue') },
     ],
   },
 
