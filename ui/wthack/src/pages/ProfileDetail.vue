@@ -207,8 +207,18 @@ async function load() {
     if (!id || id === '0' || id === 'me') {
       // try to load current user id from localStorage
       const cur = localStorage.getItem('wthack_current_user_id')
-      if (cur) id = cur
-      else if (list && list.length > 0) id = String(list[0].id)
+      if (cur) {
+        id = cur
+      } else {
+        // Default to Charel if available
+        const charelUser = list.find(u => u.name === 'Charel')
+        if (charelUser) {
+          id = String(charelUser.id)
+          localStorage.setItem('wthack_current_user_id', String(charelUser.id))
+        } else if (list && list.length > 0) {
+          id = String(list[0].id)
+        }
+      }
     }
 
     const found = list.find(p => String(p.id) === String(id))

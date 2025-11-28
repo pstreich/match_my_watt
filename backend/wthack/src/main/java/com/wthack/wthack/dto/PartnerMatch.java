@@ -14,6 +14,7 @@ public class PartnerMatch {
     private double partnerSavings;
     private List<LoadCurve> requesterPotentialCurve;
     private List<LoadCurve> partnerPotentialCurve;
+    private boolean hasPendingRequest; // True if this partner has already sent a request to the requester
 
     public PartnerMatch() {}
 
@@ -74,5 +75,13 @@ public class PartnerMatch {
 
     public void setPartnerPotentialCurve(List<LoadCurve> partnerPotentialCurve) {
         this.partnerPotentialCurve = partnerPotentialCurve;
+    }
+
+    public boolean isHasPendingRequest() {
+        return hasPendingRequest;
+    }
+
+    public void setHasPendingRequest(boolean hasPendingRequest) {
+        this.hasPendingRequest = hasPendingRequest;
     }
 }

@@ -26,6 +26,9 @@ public class MatchingService {
     @Autowired
     private CalculationService calculationService;
 
+    @Autowired
+    private com.wthack.wthack.repository.SharingGroupRepository sharingGroupRepository;
+
     /**
      * Find potential sharing partners for a user.
      * 
@@ -95,6 +98,12 @@ public class MatchingService {
                     requesterPotentialCurve,
                     partnerPotentialCurve
                 );
+
+                // Check if this partner has already sent a request to the requester
+                boolean hasPendingRequest = sharingGroupRepository.findByUsersAndStatus(
+                    potentialPartner, requester, com.wthack.wthack.model.SharingGroupStatus.PROPOSED
+                ).isPresent();
+                match.setHasPendingRequest(hasPendingRequest);
 
                 matches.add(match);
             }

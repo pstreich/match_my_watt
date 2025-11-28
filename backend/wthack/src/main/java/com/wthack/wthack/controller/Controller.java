@@ -3,9 +3,13 @@ package com.wthack.wthack.controller;
 import com.wthack.wthack.model.User;
 import com.wthack.wthack.model.LoadCurve;
 import com.wthack.wthack.model.PricingConstants;
+import com.wthack.wthack.model.SharingGroup;
+import com.wthack.wthack.model.ChatMessage;
 import com.wthack.wthack.repository.UserRepository;
 import com.wthack.wthack.service.LoadCurveService;
 import com.wthack.wthack.service.MatchingService;
+import com.wthack.wthack.service.SharingGroupService;
+import com.wthack.wthack.service.ChatService;
 import com.wthack.wthack.dto.PartnerMatch;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,12 +39,18 @@ public class Controller {
 	private final UserRepository userRepository;
 	private final LoadCurveService loadCurveService;
 	private final MatchingService matchingService;
+	private final SharingGroupService sharingGroupService;
+	private final ChatService chatService;
 	private final DateTimeFormatter fmt = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
-	public Controller(UserRepository userRepository, LoadCurveService loadCurveService, MatchingService matchingService) {
+	public Controller(UserRepository userRepository, LoadCurveService loadCurveService, 
+					  MatchingService matchingService, SharingGroupService sharingGroupService,
+					  ChatService chatService) {
 		this.userRepository = userRepository;
 		this.loadCurveService = loadCurveService;
 		this.matchingService = matchingService;
+		this.sharingGroupService = sharingGroupService;
+		this.chatService = chatService;
 	}
 
 	// Return simple DTOs so frontend reliably receives loadcurve arrays
@@ -240,6 +250,419 @@ public class Controller {
 	}
 
 	/**
+	 * Propose a sharing group between two users
+	 * POST /api/sharing-groups/propose
+	 * 
+	 * Requirements: 5.1, 5.2
+	 */
+	@PostMapping("/sharing-groups/propose")
+	public ResponseEntity<Map<String, Object>> proposeGroup(@RequestBody Map<String, Long> request) {
+		try {
+			Long requesterId = request.get("requesterId");
+			Long partnerId = request.get("partnerId");
+
+			// Validate required fields
+			if (requesterId == null) {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", "Requester ID is required", 
+								List.of("requesterId cannot be null")));
+			}
+			if (partnerId == null) {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", "Partner ID is required", 
+								List.of("partnerId cannot be null")));
+			}
+
+			// Authorization check: ensure the requester exists
+			if (!userRepository.existsById(requesterId)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN)
+						.body(createErrorResponse("Authorization Error", "Requester not found", 
+								List.of("User with ID " + requesterId + " does not exist")));
+			}
+
+			SharingGroup sharingGroup = sharingGroupService.proposeGroup(requesterId, partnerId);
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("success", true);
+			response.put("message", "Sharing group proposal created successfully");
+			response.put("sharingGroup", sharingGroupToDto(sharingGroup));
+
+			return ResponseEntity.status(HttpStatus.CREATED).body(response);
+
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.status(HttpStatus.CONFLICT)
+					.body(createErrorResponse("Validation Error", e.getMessage(), List.of(e.getMessage())));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(createErrorResponse("Error", "Failed to create sharing group proposal", 
+							List.of(e.getMessage())));
+		}
+	}
+
+	/**
+	 * Accept a sharing group proposal
+	 * POST /api/sharing-groups/{groupId}/accept
+	 * 
+	 * Requirements: 6.1, 6.2
+	 */
+	@PostMapping("/sharing-groups/{groupId}/accept")
+	public ResponseEntity<Map<String, Object>> acceptProposal(
+			@PathVariable Long groupId,
+			@RequestBody Map<String, Long> request) {
+		try {
+			Long userId = request.get("userId");
+
+			// Validate required fields
+			if (userId == null) {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", "User ID is required", 
+								List.of("userId cannot be null")));
+			}
+
+			// Authorization check: ensure the user exists
+			if (!userRepository.existsById(userId)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN)
+						.body(createErrorResponse("Authorization Error", "User not found", 
+								List.of("User with ID " + userId + " does not exist")));
+			}
+
+			SharingGroup sharingGroup = sharingGroupService.acceptProposal(groupId, userId);
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("success", true);
+			response.put("message", "Sharing group proposal accepted successfully");
+			response.put("sharingGroup", sharingGroupToDto(sharingGroup));
+
+			return ResponseEntity.ok(response);
+
+		} catch (IllegalArgumentException e) {
+			// Check if it's a not found error or authorization error
+			if (e.getMessage().contains("not found")) {
+				return ResponseEntity.status(HttpStatus.NOT_FOUND)
+						.body(createErrorResponse("Not Found", e.getMessage(), List.of(e.getMessage())));
+			} else if (e.getMessage().contains("not part of")) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN)
+						.body(createErrorResponse("Authorization Error", e.getMessage(), List.of(e.getMessage())));
+			} else {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", e.getMessage(), List.of(e.getMessage())));
+			}
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(createErrorResponse("Error", "Failed to accept sharing group proposal", 
+							List.of(e.getMessage())));
+		}
+	}
+
+	/**
+	 * Reject a sharing group proposal
+	 * POST /api/sharing-groups/{groupId}/reject
+	 * 
+	 * Requirements: 6.4, 6.5
+	 */
+	@PostMapping("/sharing-groups/{groupId}/reject")
+	public ResponseEntity<Map<String, Object>> rejectProposal(
+			@PathVariable Long groupId,
+			@RequestBody Map<String, Long> request) {
+		try {
+			Long userId = request.get("userId");
+
+			// Validate required fields
+			if (userId == null) {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", "User ID is required", 
+								List.of("userId cannot be null")));
+			}
+
+			// Authorization check: ensure the user exists
+			if (!userRepository.existsById(userId)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN)
+						.body(createErrorResponse("Authorization Error", "User not found", 
+								List.of("User with ID " + userId + " does not exist")));
+			}
+
+			sharingGroupService.rejectProposal(groupId, userId);
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("success", true);
+			response.put("message", "Sharing group proposal rejected successfully");
+
+			return ResponseEntity.ok(response);
+
+		} catch (IllegalArgumentException e) {
+			// Check if it's a not found error or authorization error
+			if (e.getMessage().contains("not found")) {
+				return ResponseEntity.status(HttpStatus.NOT_FOUND)
+						.body(createErrorResponse("Not Found", e.getMessage(), List.of(e.getMessage())));
+			} else if (e.getMessage().contains("not part of")) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN)
+						.body(createErrorResponse("Authorization Error", e.getMessage(), List.of(e.getMessage())));
+			} else {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", e.getMessage(), List.of(e.getMessage())));
+			}
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(createErrorResponse("Error", "Failed to reject sharing group proposal", 
+							List.of(e.getMessage())));
+		}
+	}
+
+	/**
+	 * Get matched connections for a user
+	 * GET /api/users/{userId}/matched-connections
+	 * 
+	 * Requirements: 7.1
+	 */
+	@GetMapping("/users/{userId}/matched-connections")
+	public ResponseEntity<Map<String, Object>> getMatchedConnections(@PathVariable Long userId) {
+		try {
+			// Authorization check: ensure the user exists
+			if (!userRepository.existsById(userId)) {
+				return ResponseEntity.status(HttpStatus.NOT_FOUND)
+						.body(createErrorResponse("Not Found", "User not found", 
+								List.of("User with ID " + userId + " does not exist")));
+			}
+
+			List<SharingGroup> matchedGroups = sharingGroupService.getMatchedConnections(userId);
+
+			// Convert to DTOs
+			List<Map<String, Object>> groupDtos = matchedGroups.stream()
+					.map(this::sharingGroupToDto)
+					.collect(Collectors.toList());
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("userId", userId);
+			response.put("matchedConnections", groupDtos);
+			response.put("count", groupDtos.size());
+
+			return ResponseEntity.ok(response);
+
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND)
+					.body(createErrorResponse("Not Found", e.getMessage(), List.of(e.getMessage())));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(createErrorResponse("Error", "Failed to retrieve matched connections", 
+							List.of(e.getMessage())));
+		}
+	}
+
+	/**
+	 * Get pending requests for a user
+	 * GET /api/users/{userId}/pending-requests
+	 * 
+	 * Requirements: 5.1, 5.2
+	 */
+	@GetMapping("/users/{userId}/pending-requests")
+	public ResponseEntity<Map<String, Object>> getPendingRequests(@PathVariable Long userId) {
+		try {
+			// Authorization check: ensure the user exists
+			if (!userRepository.existsById(userId)) {
+				return ResponseEntity.status(HttpStatus.NOT_FOUND)
+						.body(createErrorResponse("Not Found", "User not found", 
+								List.of("User with ID " + userId + " does not exist")));
+			}
+
+			List<SharingGroup> pendingGroups = sharingGroupService.getPendingRequests(userId);
+
+			// Convert to DTOs
+			List<Map<String, Object>> groupDtos = pendingGroups.stream()
+					.map(this::sharingGroupToDto)
+					.collect(Collectors.toList());
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("userId", userId);
+			response.put("pendingRequests", groupDtos);
+			response.put("count", groupDtos.size());
+
+			return ResponseEntity.ok(response);
+
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND)
+					.body(createErrorResponse("Not Found", e.getMessage(), List.of(e.getMessage())));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(createErrorResponse("Error", "Failed to retrieve pending requests", 
+							List.of(e.getMessage())));
+		}
+	}
+
+	/**
+	 * Send a chat message to a sharing group
+	 * POST /api/sharing-groups/{groupId}/chat
+	 * 
+	 * Requirements: 10.1, 10.2, 10.3
+	 */
+	@PostMapping("/sharing-groups/{groupId}/chat")
+	public ResponseEntity<Map<String, Object>> sendChatMessage(
+			@PathVariable Long groupId,
+			@RequestBody Map<String, Object> request) {
+		try {
+			Long senderId = request.get("senderId") != null ? 
+					((Number) request.get("senderId")).longValue() : null;
+			String messageText = (String) request.get("messageText");
+
+			// Validate required fields
+			if (senderId == null) {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", "Sender ID is required", 
+								List.of("senderId cannot be null")));
+			}
+			if (messageText == null || messageText.trim().isEmpty()) {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", "Message text is required", 
+								List.of("messageText cannot be empty")));
+			}
+
+			// Authorization check: ensure the sender exists
+			if (!userRepository.existsById(senderId)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN)
+						.body(createErrorResponse("Authorization Error", "Sender not found", 
+								List.of("User with ID " + senderId + " does not exist")));
+			}
+
+			ChatMessage chatMessage = chatService.sendMessage(groupId, senderId, messageText);
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("success", true);
+			response.put("message", "Chat message sent successfully");
+			response.put("chatMessage", chatMessageToDto(chatMessage));
+
+			return ResponseEntity.status(HttpStatus.CREATED).body(response);
+
+		} catch (IllegalArgumentException e) {
+			// Check if it's a not found error or authorization error
+			if (e.getMessage().contains("not found")) {
+				return ResponseEntity.status(HttpStatus.NOT_FOUND)
+						.body(createErrorResponse("Not Found", e.getMessage(), List.of(e.getMessage())));
+			} else if (e.getMessage().contains("not part of") || e.getMessage().contains("only enabled")) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN)
+						.body(createErrorResponse("Authorization Error", e.getMessage(), List.of(e.getMessage())));
+			} else {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", e.getMessage(), List.of(e.getMessage())));
+			}
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(createErrorResponse("Error", "Failed to send chat message", 
+							List.of(e.getMessage())));
+		}
+	}
+
+	/**
+	 * Get chat messages for a sharing group
+	 * GET /api/sharing-groups/{groupId}/chat
+	 * 
+	 * Requirements: 10.1, 10.2, 10.3
+	 */
+	@GetMapping("/sharing-groups/{groupId}/chat")
+	public ResponseEntity<Map<String, Object>> getChatMessages(
+			@PathVariable Long groupId,
+			@RequestParam Long requesterId) {
+		try {
+			// Validate required fields
+			if (requesterId == null) {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", "Requester ID is required", 
+								List.of("requesterId query parameter is required")));
+			}
+
+			// Authorization check: ensure the requester exists
+			if (!userRepository.existsById(requesterId)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN)
+						.body(createErrorResponse("Authorization Error", "Requester not found", 
+								List.of("User with ID " + requesterId + " does not exist")));
+			}
+
+			List<ChatMessage> messages = chatService.getMessages(groupId, requesterId);
+
+			// Convert to DTOs
+			List<Map<String, Object>> messageDtos = messages.stream()
+					.map(this::chatMessageToDto)
+					.collect(Collectors.toList());
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("groupId", groupId);
+			response.put("messages", messageDtos);
+			response.put("count", messageDtos.size());
+
+			return ResponseEntity.ok(response);
+
+		} catch (IllegalArgumentException e) {
+			// Check if it's a not found error or authorization error
+			if (e.getMessage().contains("not found")) {
+				return ResponseEntity.status(HttpStatus.NOT_FOUND)
+						.body(createErrorResponse("Not Found", e.getMessage(), List.of(e.getMessage())));
+			} else if (e.getMessage().contains("not part of")) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN)
+						.body(createErrorResponse("Authorization Error", e.getMessage(), List.of(e.getMessage())));
+			} else {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", e.getMessage(), List.of(e.getMessage())));
+			}
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(createErrorResponse("Error", "Failed to retrieve chat messages", 
+							List.of(e.getMessage())));
+		}
+	}
+
+	/**
+	 * Reject a sharing group proposal from the chat interface
+	 * POST /api/sharing-groups/{groupId}/reject-from-chat
+	 * 
+	 * Requirements: 11.1, 11.2
+	 */
+	@PostMapping("/sharing-groups/{groupId}/reject-from-chat")
+	public ResponseEntity<Map<String, Object>> rejectFromChat(
+			@PathVariable Long groupId,
+			@RequestBody Map<String, Long> request) {
+		try {
+			Long userId = request.get("userId");
+
+			// Validate required fields
+			if (userId == null) {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", "User ID is required", 
+								List.of("userId cannot be null")));
+			}
+
+			// Authorization check: ensure the user exists
+			if (!userRepository.existsById(userId)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN)
+						.body(createErrorResponse("Authorization Error", "User not found", 
+								List.of("User with ID " + userId + " does not exist")));
+			}
+
+			chatService.rejectFromChat(groupId, userId);
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("success", true);
+			response.put("message", "Sharing group proposal rejected from chat successfully");
+
+			return ResponseEntity.ok(response);
+
+		} catch (IllegalArgumentException e) {
+			// Check if it's a not found error or authorization error
+			if (e.getMessage().contains("not found")) {
+				return ResponseEntity.status(HttpStatus.NOT_FOUND)
+						.body(createErrorResponse("Not Found", e.getMessage(), List.of(e.getMessage())));
+			} else if (e.getMessage().contains("not part of")) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN)
+						.body(createErrorResponse("Authorization Error", e.getMessage(), List.of(e.getMessage())));
+			} else {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", e.getMessage(), List.of(e.getMessage())));
+			}
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(createErrorResponse("Error", "Failed to reject sharing group from chat", 
+							List.of(e.getMessage())));
+		}
+	}
+
+	/**
 	 * Helper method to create error response
 	 */
 	private Map<String, Object> createErrorResponse(String error, String message, List<String> details) {
@@ -248,6 +671,44 @@ public class Controller {
 		response.put("message", message);
 		response.put("details", details);
 		return response;
+	}
+
+	/**
+	 * Convert SharingGroup to DTO for JSON response
+	 */
+	private Map<String, Object> sharingGroupToDto(SharingGroup group) {
+		Map<String, Object> dto = new HashMap<>();
+		
+		dto.put("id", group.getId());
+		dto.put("status", group.getStatus().toString());
+		dto.put("createdAt", group.getCreatedAt() == null ? null : group.getCreatedAt().format(fmt));
+		dto.put("matchedAt", group.getMatchedAt() == null ? null : group.getMatchedAt().format(fmt));
+		
+		// User information
+		Map<String, Object> user1Dto = new HashMap<>();
+		user1Dto.put("id", group.getUser1().getId());
+		user1Dto.put("name", group.getUser1().getName());
+		user1Dto.put("district", group.getUser1().getDistrict());
+		user1Dto.put("photoUrl", group.getUser1().getPhotoUrl());
+		
+		Map<String, Object> user2Dto = new HashMap<>();
+		user2Dto.put("id", group.getUser2().getId());
+		user2Dto.put("name", group.getUser2().getName());
+		user2Dto.put("district", group.getUser2().getDistrict());
+		user2Dto.put("photoUrl", group.getUser2().getPhotoUrl());
+		
+		dto.put("user1", user1Dto);
+		dto.put("user2", user2Dto);
+		
+		// Projected benefits
+		dto.put("projectedShareableKwh", group.getProjectedShareableKwh());
+		dto.put("projectedSavingsUser1", group.getProjectedSavingsUser1());
+		dto.put("projectedSavingsUser2", group.getProjectedSavingsUser2());
+		
+		// Shared load curves
+		dto.put("sharedLoadCurves", loadCurvesToDto(group.getSharedLoadCurves()));
+		
+		return dto;
 	}
 
 	/**
@@ -270,6 +731,7 @@ public class Controller {
 		dto.put("shareableEnergyKwh", match.getShareableEnergyKwh());
 		dto.put("requesterSavings", match.getRequesterSavings());
 		dto.put("partnerSavings", match.getPartnerSavings());
+		dto.put("hasPendingRequest", match.isHasPendingRequest());
 		
 		// Convert load curves to simple format
 		dto.put("requesterPotentialCurve", loadCurvesToDto(match.getRequesterPotentialCurve()));
@@ -293,6 +755,29 @@ public class Controller {
 			curveDto.put("startedAt", lc.getStartedAt() == null ? null : lc.getStartedAt().format(fmt));
 			return curveDto;
 		}).collect(Collectors.toList());
+	}
+
+	/**
+	 * Convert ChatMessage to DTO for JSON response
+	 */
+	private Map<String, Object> chatMessageToDto(ChatMessage message) {
+		Map<String, Object> dto = new HashMap<>();
+		
+		dto.put("id", message.getId());
+		dto.put("messageText", message.getMessageText());
+		dto.put("sentAt", message.getSentAt() == null ? null : message.getSentAt().format(fmt));
+		dto.put("read", message.isRead());
+		
+		// Sender information
+		Map<String, Object> senderDto = new HashMap<>();
+		senderDto.put("id", message.getSender().getId());
+		senderDto.put("name", message.getSender().getName());
+		senderDto.put("photoUrl", message.getSender().getPhotoUrl());
+		
+		dto.put("sender", senderDto);
+		dto.put("sharingGroupId", message.getSharingGroup().getId());
+		
+		return dto;
 	}
 
 	private Map<String, Object> toDto(User u) {

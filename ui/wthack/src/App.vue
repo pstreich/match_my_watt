@@ -6,7 +6,7 @@
 
         <div class="nav-buttons">
           <q-btn flat dense to="/" label="Home" icon="home" class="text-white" />
-          <q-btn flat dense to="/swipe" label="Find Groups" icon="favorite" class="text-white" />
+          <q-btn flat dense to="/partners" label="Find Partner" icon="search" class="text-white" />
           <!-- <q-btn flat dense to="/matches" label="Matches" icon="people" class="text-white" /> -->
           <q-btn flat dense to="/profile/me" label="My Profile" icon="person" class="text-white" />
         </div>

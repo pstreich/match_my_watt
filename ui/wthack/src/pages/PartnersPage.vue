@@ -1,71 +1,84 @@
 <template>
   <q-page class="q-pa-md">
     <div class="row items-center justify-between q-mb-md">
-      <div class="text-h5">Find Energy Sharing Partners</div>
-      <q-btn flat label="Refresh" @click="loadPartners" icon="refresh" :loading="loading" />
+      <div class="text-h5">Energy Sharing Partners</div>
     </div>
 
-    <!-- User Selection -->
-    <q-card class="q-mb-md">
-      <q-card-section>
-        <div class="text-subtitle2 q-mb-sm">Select Your Profile</div>
-        <q-select
-          v-model="selectedUserId"
-          :options="userOptions"
-          option-value="value"
-          option-label="label"
-          outlined
-          dense
-          @update:model-value="loadPartners"
-        />
-      </q-card-section>
-    </q-card>
+    <!-- Tabs for Requests and Find Partners -->
+    <q-tabs
+      v-model="activeTab"
+      dense
+      class="text-grey"
+      active-color="primary"
+      indicator-color="primary"
+      align="left"
+      narrow-indicator
+    >
+      <q-tab name="find" label="Find Partners" />
+      <q-tab name="requests" label="Requests" :badge="pendingRequests.length || undefined" />
+      <q-tab name="matched" label="Matched Connections" :badge="matchedConnections.length || undefined" />
+    </q-tabs>
 
-    <!-- Loading State -->
-    <div v-if="loading" class="text-center q-pa-xl">
-      <q-spinner color="primary" size="50px" />
-      <div class="q-mt-md text-grey-7">Finding potential partners...</div>
-    </div>
+    <q-separator />
 
-    <!-- Error State -->
-    <q-banner v-else-if="error" class="bg-negative text-white" rounded>
-      <template v-slot:avatar>
-        <q-icon name="error" />
-      </template>
-      {{ errorMessage }}
-    </q-banner>
+    <q-tab-panels v-model="activeTab" animated>
+      <!-- Find Partners Tab -->
+      <q-tab-panel name="find">
 
-    <!-- No Data State -->
-    <q-banner v-else-if="noLoadCurveData" class="bg-warning text-white" rounded>
-      <template v-slot:avatar>
-        <q-icon name="warning" />
-      </template>
-      Please upload your load curve data first to find partners.
-      <template v-slot:action>
-        <q-btn flat label="Upload Data" @click="goToProfile" />
-      </template>
-    </q-banner>
+        <div class="text-h6 q-mb-md">Find New Partners</div>
+        
+        <!-- Loading State -->
+        <div v-if="loading" class="text-center q-pa-xl">
+          <q-spinner color="primary" size="50px" />
+          <div class="q-mt-md text-grey-7">Finding potential partners...</div>
+        </div>
 
-    <!-- No Matches State -->
-    <q-banner v-else-if="partners.length === 0 && !loading" class="bg-info text-white" rounded>
-      <template v-slot:avatar>
-        <q-icon name="info" />
-      </template>
-      No potential partners found in your district at this time.
-    </q-banner>
+        <!-- Error State -->
+        <q-banner v-else-if="error" class="bg-negative text-white" rounded>
+          <template v-slot:avatar>
+            <q-icon name="error" />
+          </template>
+          {{ errorMessage }}
+        </q-banner>
 
-    <!-- Partners List -->
-    <div v-else class="partners-grid">
+        <!-- No Data State -->
+        <q-banner v-else-if="noLoadCurveData" class="bg-warning text-white" rounded>
+          <template v-slot:avatar>
+            <q-icon name="warning" />
+          </template>
+          Please upload your load curve data first to find partners.
+          <template v-slot:action>
+            <q-btn flat label="Upload Data" @click="goToProfile" />
+          </template>
+        </q-banner>
+
+        <!-- No Matches State -->
+        <q-banner v-else-if="partners.length === 0 && !loading" class="bg-info text-white" rounded>
+          <template v-slot:avatar>
+            <q-icon name="info" />
+          </template>
+          No potential partners found in your district at this time.
+        </q-banner>
+
+        <!-- Partners List -->
+        <div v-else class="partners-grid">
       <q-card
         v-for="match in partners"
         :key="match.partner.id"
         class="partner-card"
+        :class="{ 'has-pending-request': match.hasPendingRequest }"
         @click="viewPartnerDetail(match)"
       >
         <q-img :src="match.partner.photoUrl" ratio="4/3" class="partner-img">
           <div class="absolute-top-right q-pa-sm">
             <q-badge color="green" class="text-bold">
               {{ formatEnergy(match.shareableEnergyKwh) }} kWh
+            </q-badge>
+          </div>
+          <div v-if="match.hasPendingRequest" class="absolute-top-left q-pa-sm">
+            <q-badge color="orange" class="text-bold">
+              <q-icon name="mail" size="xs" class="q-mr-xs" />
+              Sent Request
             </q-badge>
           </div>
         </q-img>
@@ -105,21 +118,172 @@
 
         <q-card-actions align="right">
           <q-btn flat color="primary" label="View Details" @click.stop="viewPartnerDetail(match)" />
-          <q-btn color="primary" label="Connect" @click.stop="connectWithPartner(match)" />
+          <q-btn 
+            :color="match.hasPendingRequest ? 'positive' : 'primary'" 
+            :label="match.hasPendingRequest ? 'Accept & Match' : 'Connect'" 
+            :icon="match.hasPendingRequest ? 'check_circle' : undefined"
+            @click.stop="connectWithPartner(match)" 
+          />
         </q-card-actions>
-      </q-card>
-    </div>
+        </q-card>
+      </div>
 
-    <!-- Pagination -->
-    <div v-if="totalPages > 1" class="q-mt-md flex flex-center">
-      <q-pagination
-        v-model="currentPage"
-        :max="totalPages"
-        :max-pages="7"
-        direction-links
-        @update:model-value="loadPartners"
-      />
-    </div>
+      <!-- Pagination -->
+      <div v-if="totalPages > 1" class="q-mt-md flex flex-center">
+        <q-pagination
+          v-model="currentPage"
+          :max="totalPages"
+          :max-pages="7"
+          direction-links
+          @update:model-value="loadPartners"
+        />
+      </div>
+    </q-tab-panel>
+
+      <!-- Requests Tab -->
+      <q-tab-panel name="requests">
+        <div class="text-h6 q-mb-md">Pending Requests</div>
+        
+        <!-- Loading State -->
+        <div v-if="loadingRequests" class="text-center q-pa-xl">
+          <q-spinner color="primary" size="50px" />
+          <div class="q-mt-md text-grey-7">Loading requests...</div>
+        </div>
+
+        <!-- No Requests -->
+        <q-banner v-else-if="pendingRequests.length === 0" class="bg-grey-2" rounded>
+          <template v-slot:avatar>
+            <q-icon name="inbox" />
+          </template>
+          No pending requests at this time.
+        </q-banner>
+
+        <!-- Requests List -->
+        <transition-group v-else name="request-list" tag="div" class="requests-list">
+          <q-card
+            v-for="request in pendingRequests"
+            :key="request.id"
+            class="request-card q-mb-md"
+            :class="{ 'processing': processingRequestId === request.id }"
+          >
+            <q-card-section class="row items-center">
+              <q-avatar size="64px" class="q-mr-md">
+                <img :src="getPartnerInfo(request).photoUrl" />
+              </q-avatar>
+              <div class="col">
+                <div class="text-h6">{{ getPartnerInfo(request).name }}</div>
+                <div class="text-caption text-grey-7">
+                  {{ getPartnerInfo(request).district }}
+                </div>
+                <div class="text-caption text-grey-7">
+                  Requested {{ formatDate(request.createdAt) }}
+                </div>
+              </div>
+            </q-card-section>
+
+            <q-separator />
+
+            <q-card-section>
+              <div class="row q-gutter-sm">
+                <div class="col">
+                  <div class="text-caption text-grey-7">Shareable Energy</div>
+                  <div class="text-bold">{{ formatEnergy(request.projectedShareableKwh) }} kWh/year</div>
+                </div>
+                <div class="col">
+                  <div class="text-caption text-grey-7">Your Savings</div>
+                  <div class="text-bold text-positive">€{{ formatMoney(getUserSavings(request)) }}/year</div>
+                </div>
+                <div class="col">
+                  <div class="text-caption text-grey-7">Partner Savings</div>
+                  <div class="text-bold text-positive">€{{ formatMoney(getPartnerSavings(request)) }}/year</div>
+                </div>
+              </div>
+            </q-card-section>
+
+            <q-card-actions align="right">
+              <q-btn 
+                flat 
+                color="negative" 
+                label="Reject" 
+                @click="rejectRequest(request)" 
+                :loading="processingRequestId === request.id"
+                :disable="processingRequestId === request.id"
+              />
+              <q-btn 
+                color="positive" 
+                label="Accept" 
+                @click="acceptRequest(request)"
+                :loading="processingRequestId === request.id"
+                :disable="processingRequestId === request.id"
+              />
+            </q-card-actions>
+          </q-card>
+        </transition-group>
+      </q-tab-panel>
+
+      <!-- Matched Connections Tab -->
+      <q-tab-panel name="matched">
+        <div class="text-h6 q-mb-md">Your Matched Connections</div>
+        
+        <!-- Loading State -->
+        <div v-if="loadingMatched" class="text-center q-pa-xl">
+          <q-spinner color="primary" size="50px" />
+          <div class="q-mt-md text-grey-7">Loading connections...</div>
+        </div>
+
+        <!-- No Connections -->
+        <q-banner v-else-if="matchedConnections.length === 0" class="bg-grey-2" rounded>
+          <template v-slot:avatar>
+            <q-icon name="people" />
+          </template>
+          No matched connections yet. Find partners and send connection requests!
+        </q-banner>
+
+        <!-- Connections List -->
+        <div v-else class="connections-list">
+          <q-card
+            v-for="connection in matchedConnections"
+            :key="connection.id"
+            class="connection-card q-mb-md"
+          >
+            <q-card-section class="row items-center">
+              <q-avatar size="64px" class="q-mr-md">
+                <img :src="getPartnerInfo(connection).photoUrl" />
+              </q-avatar>
+              <div class="col">
+                <div class="text-h6">{{ getPartnerInfo(connection).name }}</div>
+                <div class="text-caption text-grey-7">
+                  {{ getPartnerInfo(connection).district }}
+                </div>
+                <div class="text-caption text-grey-7">
+                  Matched {{ formatDate(connection.matchedAt) }}
+                </div>
+              </div>
+              <q-badge color="positive" label="Active" />
+            </q-card-section>
+
+            <q-separator />
+
+            <q-card-section>
+              <div class="row q-gutter-sm">
+                <div class="col">
+                  <div class="text-caption text-grey-7">Shareable Energy</div>
+                  <div class="text-bold">{{ formatEnergy(connection.projectedShareableKwh) }} kWh/year</div>
+                </div>
+                <div class="col">
+                  <div class="text-caption text-grey-7">Your Savings</div>
+                  <div class="text-bold text-positive">€{{ formatMoney(getUserSavings(connection)) }}/year</div>
+                </div>
+                <div class="col">
+                  <div class="text-caption text-grey-7">Partner Savings</div>
+                  <div class="text-bold text-positive">€{{ formatMoney(getPartnerSavings(connection)) }}/year</div>
+                </div>
+              </div>
+            </q-card-section>
+          </q-card>
+        </div>
+      </q-tab-panel>
+    </q-tab-panels>
 
     <!-- Partner Detail Dialog -->
     <q-dialog v-model="detailDialog">
@@ -137,6 +301,10 @@
             </q-avatar>
             <div class="text-h6 q-mt-sm">{{ selectedMatch.partner.name }}</div>
             <div class="text-caption text-grey-7">{{ selectedMatch.partner.district }}</div>
+            <q-badge v-if="selectedMatch.hasPendingRequest" color="orange" class="q-mt-sm">
+              <q-icon name="mail" size="xs" class="q-mr-xs" />
+              This partner has sent you a request
+            </q-badge>
           </div>
 
           <q-separator class="q-my-md" />
@@ -204,10 +372,38 @@
 
         <q-card-actions align="right">
           <q-btn flat label="Close" v-close-popup />
-          <q-btn color="primary" label="Send Connection Request" @click="connectWithPartner(selectedMatch)" />
+          <q-btn 
+            :color="selectedMatch.hasPendingRequest ? 'positive' : 'primary'" 
+            :label="selectedMatch.hasPendingRequest ? 'Accept & Match Now' : 'Send Connection Request'" 
+            :icon="selectedMatch.hasPendingRequest ? 'check_circle' : undefined"
+            @click="connectWithPartner(selectedMatch)" 
+          />
         </q-card-actions>
       </q-card>
     </q-dialog>
+
+    <!-- User Selection at Bottom -->
+    <q-page-sticky position="bottom" :offset="[18, 18]">
+      <q-card class="profile-selector-card">
+        <q-card-section class="q-pa-md">
+          <div class="text-subtitle2 q-mb-sm">Switch User Profile</div>
+          <div class="text-caption text-grey-7 q-mb-md">View different user profiles for testing</div>
+          <div class="profile-buttons">
+            <q-btn
+              v-for="user in userOptions"
+              :key="user.value"
+              :label="user.label.split(' (')[0]"
+              :outline="selectedUserId !== user.value"
+              :unelevated="selectedUserId === user.value"
+              :color="selectedUserId === user.value ? 'primary' : 'grey-7'"
+              @click="selectProfile(user.value)"
+              class="profile-btn"
+              size="md"
+            />
+          </div>
+        </q-card-section>
+      </q-card>
+    </q-page-sticky>
   </q-page>
 </template>
 
@@ -220,11 +416,16 @@ import { useQuasar } from 'quasar'
 const router = useRouter()
 const $q = useQuasar()
 
+const activeTab = ref('find')
 const loading = ref(false)
+const loadingRequests = ref(false)
+const loadingMatched = ref(false)
 const error = ref(false)
 const errorMessage = ref('')
 const noLoadCurveData = ref(false)
 const partners = ref([])
+const pendingRequests = ref([])
+const matchedConnections = ref([])
 const selectedUserId = ref(null)
 const userOptions = ref([])
 const currentPage = ref(1)
@@ -232,6 +433,7 @@ const pageSize = ref(10)
 const totalMatches = ref(0)
 const detailDialog = ref(false)
 const selectedMatch = ref(null)
+const processingRequestId = ref(null)
 
 const totalPages = computed(() => Math.ceil(totalMatches.value / pageSize.value))
 
@@ -240,20 +442,58 @@ async function loadUsers() {
     const res = await api.get('/profiles')
     userOptions.value = res.data.map(u => ({
       label: `${u.name} (${u.district})`,
-      value: u.id
+      value: u.id,
+      name: u.name
     }))
     
-    // Auto-select first user or from localStorage
+    // Auto-select Charel by default, or from localStorage, or first user
     if (userOptions.value.length > 0) {
       const savedUserId = localStorage.getItem('wthack_current_user_id')
       if (savedUserId) {
         selectedUserId.value = parseInt(savedUserId)
       } else {
-        selectedUserId.value = userOptions.value[0].value
+        // Find Charel by name
+        const charelUser = userOptions.value.find(u => u.name === 'Charel')
+        if (charelUser) {
+          selectedUserId.value = charelUser.value
+          localStorage.setItem('wthack_current_user_id', charelUser.value.toString())
+        } else {
+          selectedUserId.value = userOptions.value[0].value
+        }
       }
     }
   } catch (err) {
     console.error('Failed to load users', err)
+  }
+}
+
+async function loadPendingRequests() {
+  if (!selectedUserId.value) return
+
+  loadingRequests.value = true
+  try {
+    const res = await api.get(`/users/${selectedUserId.value}/pending-requests`)
+    pendingRequests.value = res.data.pendingRequests || []
+  } catch (err) {
+    console.error('Failed to load pending requests', err)
+    pendingRequests.value = []
+  } finally {
+    loadingRequests.value = false
+  }
+}
+
+async function loadMatchedConnections() {
+  if (!selectedUserId.value) return
+
+  loadingMatched.value = true
+  try {
+    const res = await api.get(`/users/${selectedUserId.value}/matched-connections`)
+    matchedConnections.value = res.data.matchedConnections || []
+  } catch (err) {
+    console.error('Failed to load matched connections', err)
+    matchedConnections.value = []
+  } finally {
+    loadingMatched.value = false
   }
 }
 
@@ -273,8 +513,16 @@ async function loadPartners() {
       }
     })
 
-    partners.value = res.data.matches || []
-    totalMatches.value = res.data.totalMatches || 0
+    // Filter out partners who are already in pending requests or matched connections
+    const pendingPartnerIds = new Set(pendingRequests.value.map(req => getPartnerInfo(req).id))
+    const matchedPartnerIds = new Set(matchedConnections.value.map(conn => getPartnerInfo(conn).id))
+    
+    partners.value = (res.data.matches || []).filter(match => {
+      const partnerId = match.partner.id
+      return !pendingPartnerIds.has(partnerId) && !matchedPartnerIds.has(partnerId)
+    })
+    
+    totalMatches.value = partners.value.length
 
     // Check if user has no load curve data
     if (res.data.message && res.data.message.includes('no load curve data')) {
@@ -298,6 +546,14 @@ async function loadPartners() {
   }
 }
 
+async function refreshAll() {
+  // Load requests and matched connections first, then partners
+  // This ensures the filtering in loadPartners() works correctly
+  await loadPendingRequests()
+  await loadMatchedConnections()
+  await loadPartners()
+}
+
 function formatEnergy(kwh) {
   return kwh.toFixed(2)
 }
@@ -311,23 +567,166 @@ function viewPartnerDetail(match) {
   detailDialog.value = true
 }
 
-function connectWithPartner(match) {
-  $q.notify({
-    type: 'positive',
-    message: `Connection request sent to ${match.partner.name}!`,
-    caption: 'They will be notified of your interest in energy sharing.'
+async function connectWithPartner(match) {
+  try {
+    const response = await api.post('/sharing-groups/propose', {
+      requesterId: selectedUserId.value,
+      partnerId: match.partner.id
+    })
+    
+    // Check if it was an auto-acceptance (mutual interest)
+    const sharingGroup = response.data.sharingGroup
+    const wasAutoAccepted = sharingGroup.status === 'MATCHED'
+    
+    if (wasAutoAccepted) {
+      // Mutual interest - instant match!
+      $q.notify({
+        type: 'positive',
+        message: `🎉 It's a match with ${match.partner.name}!`,
+        caption: 'You both wanted to connect. Your partnership is now active!',
+        timeout: 3000
+      })
+      
+      // Switch to Matched Connections tab to show the new match
+      activeTab.value = 'matched'
+    } else {
+      // Regular proposal
+      $q.notify({
+        type: 'positive',
+        message: `Connection request sent to ${match.partner.name}!`,
+        caption: 'They will be notified of your interest in energy sharing.'
+      })
+      
+      // Switch to Requests tab to show the outgoing request
+      activeTab.value = 'requests'
+    }
+    
+    detailDialog.value = false
+    
+    // Refresh all data to update the UI
+    await refreshAll()
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: 'Failed to send connection request',
+      caption: err.response?.data?.message || 'Please try again later'
+    })
+    console.error('Failed to propose sharing group', err)
+  }
+}
+
+async function acceptRequest(request) {
+  processingRequestId.value = request.id
+  try {
+    await api.post(`/sharing-groups/${request.id}/accept`, {
+      userId: selectedUserId.value
+    })
+    
+    $q.notify({
+      type: 'positive',
+      message: 'Connection request accepted!',
+      caption: 'You are now matched with this partner.'
+    })
+    
+    // Refresh all data
+    await refreshAll()
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: 'Failed to accept request',
+      caption: err.response?.data?.message || 'Please try again later'
+    })
+    console.error('Failed to accept request', err)
+  } finally {
+    processingRequestId.value = null
+  }
+}
+
+async function rejectRequest(request) {
+  $q.dialog({
+    title: 'Reject Request',
+    message: `Are you sure you want to reject the connection request from ${getPartnerInfo(request).name}?`,
+    cancel: true,
+    persistent: true
+  }).onOk(async () => {
+    processingRequestId.value = request.id
+    try {
+      await api.post(`/sharing-groups/${request.id}/reject`, {
+        userId: selectedUserId.value
+      })
+      
+      $q.notify({
+        type: 'info',
+        message: 'Connection request rejected',
+        caption: 'The request has been removed.'
+      })
+      
+      // Refresh all data
+      await refreshAll()
+    } catch (err) {
+      $q.notify({
+        type: 'negative',
+        message: 'Failed to reject request',
+        caption: err.response?.data?.message || 'Please try again later'
+      })
+      console.error('Failed to reject request', err)
+    } finally {
+      processingRequestId.value = null
+    }
   })
-  detailDialog.value = false
+}
+
+function getPartnerInfo(sharingGroup) {
+  // Determine which user is the partner (not the current user)
+  if (sharingGroup.user1.id === selectedUserId.value) {
+    return sharingGroup.user2
+  } else {
+    return sharingGroup.user1
+  }
+}
+
+function getUserSavings(sharingGroup) {
+  // Determine which savings belong to the current user
+  if (sharingGroup.user1.id === selectedUserId.value) {
+    return sharingGroup.projectedSavingsUser1
+  } else {
+    return sharingGroup.projectedSavingsUser2
+  }
+}
+
+function getPartnerSavings(sharingGroup) {
+  // Determine which savings belong to the partner
+  if (sharingGroup.user1.id === selectedUserId.value) {
+    return sharingGroup.projectedSavingsUser2
+  } else {
+    return sharingGroup.projectedSavingsUser1
+  }
+}
+
+function formatDate(dateString) {
+  if (!dateString) return 'N/A'
+  const date = new Date(dateString)
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 function goToProfile() {
   router.push(`/profile/${selectedUserId.value}`)
 }
 
+async function selectProfile(userId) {
+  if (selectedUserId.value === userId) return
+  
+  selectedUserId.value = userId
+  // Save to localStorage
+  localStorage.setItem('wthack_current_user_id', userId.toString())
+  // Refresh all data
+  await refreshAll()
+}
+
 onMounted(async () => {
   await loadUsers()
   if (selectedUserId.value) {
-    await loadPartners()
+    await refreshAll()
   }
 })
 </script>
@@ -350,6 +749,15 @@ onMounted(async () => {
 .partner-card:hover {
   transform: translateY(-4px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.partner-card.has-pending-request {
+  border: 3px solid #ff9800;
+  box-shadow: 0 4px 16px rgba(255, 152, 0, 0.3);
+}
+
+.partner-card.has-pending-request:hover {
+  box-shadow: 0 8px 24px rgba(255, 152, 0, 0.4);
 }
 
 .partner-img {
@@ -384,9 +792,78 @@ onMounted(async () => {
   border-radius: 8px;
 }
 
+.requests-list,
+.connections-list {
+  margin-top: 16px;
+}
+
+.request-card,
+.connection-card {
+  border-radius: 12px;
+  transition: box-shadow 0.2s;
+}
+
+.request-card:hover,
+.connection-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.request-card.processing {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.profile-selector-card {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-radius: 12px;
+  max-width: 600px;
+}
+
+.profile-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.profile-btn {
+  text-transform: uppercase;
+  font-weight: 500;
+  min-width: 100px;
+}
+
+/* Transition animations for request list */
+.request-list-enter-active,
+.request-list-leave-active {
+  transition: all 0.5s ease;
+}
+
+.request-list-enter-from {
+  opacity: 0;
+  transform: translateX(-30px);
+}
+
+.request-list-leave-to {
+  opacity: 0;
+  transform: translateX(30px);
+}
+
+.request-list-move {
+  transition: transform 0.5s ease;
+}
+
 @media (max-width: 640px) {
   .partners-grid {
     grid-template-columns: 1fr;
+  }
+  
+  .profile-selector-card {
+    width: calc(100vw - 36px);
+    max-width: none;
+  }
+  
+  .profile-btn {
+    min-width: 80px;
+    font-size: 0.875rem;
   }
 }
 </style>

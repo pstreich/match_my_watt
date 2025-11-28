@@ -158,7 +158,11 @@
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 6. Implement sharing group proposal and matching
-- [ ] 6.1 Create SharingGroupService with proposal methods
+- [x] 6.1 Create SharingGroupService with proposal methods
+
+
+
+
   - Implement proposeGroup to create PROPOSED sharing group
   - Store projected benefits (shareable kWh, savings for both users) at proposal time
   - Validate no duplicate proposals exist with same partner
@@ -173,7 +177,11 @@
   - **Property 11: User with pending proposal cannot propose to same partner**
   - **Validates: Requirements 5.5**
 
-- [ ] 6.4 Implement acceptance and rejection methods
+- [x] 6.4 Implement acceptance and rejection methods
+
+
+
+
   - Implement acceptProposal to change status to MATCHED and set matchedAt timestamp
   - Implement rejectProposal to mark as REJECTED and remove record
   - _Requirements: 6.1, 6.2, 6.4, 6.5_
@@ -186,7 +194,11 @@
   - **Property 14: Rejection removes group**
   - **Validates: Requirements 6.4, 6.5**
 
-- [ ] 6.7 Implement matched connections retrieval
+- [x] 6.7 Implement matched connections retrieval
+
+
+
+
   - Implement getMatchedConnections to retrieve all MATCHED groups for a user
   - Return partner information and projected benefits
   - _Requirements: 7.1, 7.2, 7.3_
@@ -195,7 +207,11 @@
   - **Property 15: Matched connections retrieval**
   - **Validates: Requirements 7.1, 7.2, 7.3**
 
-- [ ] 6.9 Create REST controllers for sharing group operations
+- [x] 6.9 Create REST controllers for sharing group operations
+
+
+
+
   - Implement POST /api/sharing-groups/propose endpoint
   - Implement POST /api/sharing-groups/{groupId}/accept endpoint
   - Implement POST /api/sharing-groups/{groupId}/reject endpoint
@@ -208,8 +224,12 @@
   - Test no matched connections scenario
   - _Requirements: 9.4_
 
-- [ ] 7. Implement chat functionality
-- [ ] 7.1 Create ChatService with messaging methods
+- [-] 7. Implement chat functionality
+
+
+- [x] 7.1 Create ChatService with messaging methods
+
+
   - Implement sendMessage to create and store chat messages
   - Implement getMessages to retrieve messages for a sharing group
   - Implement rejectFromChat to reject proposal and disable chat
@@ -236,7 +256,10 @@
   - **Property 18: Chat history preserved after status change**
   - **Validates: Requirements 10.5, 11.5**
 
-- [ ] 7.7 Create REST controllers for chat operations
+- [x] 7.7 Create REST controllers for chat operations
+
+
+
   - Implement POST /api/sharing-groups/{groupId}/chat endpoint for sending messages
   - Implement GET /api/sharing-groups/{groupId}/chat endpoint for retrieving messages
   - Implement POST /api/sharing-groups/{groupId}/reject-from-chat endpoint
