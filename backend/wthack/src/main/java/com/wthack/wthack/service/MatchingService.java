@@ -81,18 +81,12 @@ public class MatchingService {
                     potentialPartner, requester, potential.getSharedLoadCurves(), false
                 );
 
-                // Calculate cost savings for both users using their custom prices
+                // Calculate cost savings for both users
                 double requesterSavings = calculationService.calculateCostSavings(
-                    requester.getNetLoadCurves(), 
-                    requesterPotentialCurve,
-                    requester.getBuyingPricePerKwh(),
-                    requester.getSellingPricePerKwh()
+                    requester.getNetLoadCurves(), requesterPotentialCurve
                 );
                 double partnerSavings = calculationService.calculateCostSavings(
-                    potentialPartner.getNetLoadCurves(), 
-                    partnerPotentialCurve,
-                    potentialPartner.getBuyingPricePerKwh(),
-                    potentialPartner.getSellingPricePerKwh()
+                    potentialPartner.getNetLoadCurves(), partnerPotentialCurve
                 );
 
                 // Create PartnerMatch DTO

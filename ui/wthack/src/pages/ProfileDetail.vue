@@ -14,88 +14,6 @@
       </q-card>
     </div>
 
-    <!-- Pricing Configuration Section -->
-    <div class="row q-mt-lg">
-      <q-card class="upload-card">
-        <q-card-section>
-          <div class="text-h6">Pricing Configuration</div>
-          <div class="text-caption q-mb-md">Configure your energy prices (leave empty to use default values)</div>
-
-          <div class="q-gutter-md">
-            <q-input
-              v-model.number="buyingPrice"
-              label="Buying Price (€/kWh)"
-              type="number"
-              step="0.001"
-              outlined
-              dense
-              :disable="savingProfile"
-              hint="Price you pay for consuming energy from the grid (default: €0.25)"
-              :rules="[val => val === null || val === '' || val > 0 || 'Price must be positive']"
-            >
-              <template v-slot:prepend>
-                <q-icon name="shopping_cart" />
-              </template>
-            </q-input>
-
-            <q-input
-              v-model.number="sellingPrice"
-              label="Selling Price (€/kWh)"
-              type="number"
-              step="0.001"
-              outlined
-              dense
-              :disable="savingProfile"
-              hint="Price you receive for feeding energy to the grid (default: €0.04)"
-              :rules="[val => val === null || val === '' || val >= 0 || 'Price cannot be negative']"
-            >
-              <template v-slot:prepend>
-                <q-icon name="sell" />
-              </template>
-            </q-input>
-
-            <q-input
-              v-model.number="sharingPrice"
-              label="Sharing Price (€/kWh)"
-              type="number"
-              step="0.001"
-              outlined
-              dense
-              :disable="savingProfile"
-              hint="Price for shared energy between partners (default: €0.15)"
-              :rules="[val => val === null || val === '' || val >= 0 || 'Price cannot be negative']"
-            >
-              <template v-slot:prepend>
-                <q-icon name="handshake" />
-              </template>
-            </q-input>
-
-            <q-btn
-              color="primary"
-              label="Save Pricing Settings"
-              :loading="savingProfile"
-              @click="savePricingSettings"
-              icon="save"
-            />
-          </div>
-
-          <!-- Save Status Messages -->
-          <q-banner v-if="saveSuccess" class="bg-positive text-white q-mt-md" rounded>
-            <template v-slot:avatar>
-              <q-icon name="check_circle" />
-            </template>
-            {{ saveMessage }}
-          </q-banner>
-          <q-banner v-if="saveError" class="bg-negative text-white q-mt-md" rounded>
-            <template v-slot:avatar>
-              <q-icon name="error" />
-            </template>
-            {{ saveMessage }}
-          </q-banner>
-        </q-card-section>
-      </q-card>
-    </div>
-
     <!-- Green Coin Settings Section (Companies Only) -->
     <div v-if="profile.userType === 'COMPANY'" class="row q-mt-lg">
       <q-card class="upload-card">
@@ -338,11 +256,6 @@ const lenedaApiKey = ref('')
 const lenedaProductionPoint = ref('')
 const lenedaConsumptionPoint = ref('')
 
-// Pricing settings
-const buyingPrice = ref(null)
-const sellingPrice = ref(null)
-const sharingPrice = ref(null)
-
 // Green Coin settings
 const greenCoinRate = ref(null)
 const greenCoinPromoText = ref('')
@@ -389,11 +302,6 @@ async function load() {
           pricePerKwh: found.pricePerKwh,
           userType: found.userType || 'PRIVATE'
         }
-        
-        // Load pricing settings
-        buyingPrice.value = found.buyingPricePerKwh || null
-        sellingPrice.value = found.sellingPricePerKwh || null
-        sharingPrice.value = found.sharingPricePerKwh || null
         
         // Load Green Coin settings if user is a company
         if (found.userType === 'COMPANY') {
@@ -511,64 +419,6 @@ async function uploadLeneda() {
     console.error('Leneda import error:', error)
   } finally {
     uploading.value = false
-  }
-}
-
-async function savePricingSettings() {
-  // Validate prices
-  if (buyingPrice.value !== null && buyingPrice.value !== '' && buyingPrice.value <= 0) {
-    saveError.value = true
-    saveMessage.value = 'Buying price must be positive'
-    setTimeout(() => {
-      saveError.value = false
-    }, 3000)
-    return
-  }
-
-  if (sellingPrice.value !== null && sellingPrice.value !== '' && sellingPrice.value < 0) {
-    saveError.value = true
-    saveMessage.value = 'Selling price cannot be negative'
-    setTimeout(() => {
-      saveError.value = false
-    }, 3000)
-    return
-  }
-
-  if (sharingPrice.value !== null && sharingPrice.value !== '' && sharingPrice.value < 0) {
-    saveError.value = true
-    saveMessage.value = 'Sharing price cannot be negative'
-    setTimeout(() => {
-      saveError.value = false
-    }, 3000)
-    return
-  }
-
-  savingProfile.value = true
-  saveSuccess.value = false
-  saveError.value = false
-  saveMessage.value = ''
-
-  try {
-    const response = await api.post(`/users/${profile.value.id}/profile`, {
-      buyingPricePerKwh: buyingPrice.value === '' ? null : buyingPrice.value,
-      sellingPricePerKwh: sellingPrice.value === '' ? null : sellingPrice.value,
-      sharingPricePerKwh: sharingPrice.value === '' ? null : sharingPrice.value
-    })
-
-    saveSuccess.value = true
-    saveMessage.value = 'Pricing settings saved successfully!'
-    
-    // Clear success message after 3 seconds
-    setTimeout(() => {
-      saveSuccess.value = false
-    }, 3000)
-
-  } catch (error) {
-    saveError.value = true
-    saveMessage.value = error.response?.data?.message || 'Failed to save pricing settings'
-    console.error('Profile save error:', error)
-  } finally {
-    savingProfile.value = false
   }
 }
 
