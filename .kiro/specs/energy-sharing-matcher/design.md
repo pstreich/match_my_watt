@@ -42,21 +42,42 @@ The system follows a layered architecture:
 
 ### 1. LoadCurveService
 
-Handles import, validation, and retrieval of load curve data from multiple sources.
+Handles import, validation, and retrieval of load curve data from multiple sources. The service processes data submitted through the frontend UI.
+
+**CSV Format:**
+- Sample file reference: `.kiro/specs/sample loadcurve/LU_ENO_DELPHI_LU_virtual_ind_00003.csv`
+- Format: CSV with header row containing "timestamp,value"
+- Timestamp format: `yyyy-MM-dd HH:mm:ss`
+- Value: numeric energy value (positive for consumption, negative for production)
+
+**Data Processing Rules:**
+- When importing data with more than one year, extract only the most recent 365 days
+- When a user uploads a new load curve, replace all existing load curve data for that user
+- Validate that timestamps are sequential and values are numeric
 
 **Methods:**
-- `importFromCsv(userId: Long, csvFile: File, meteringPointNumber: String): void`
-- `importFromLeneda(userId: Long, energyId: String): void`
+- `importFromCsv(userId: Long, csvContent: String, meteringPointNumber: String): void` - Processes CSV content from frontend
+- `importFromLeneda(userId: Long, energyId: String, apiKey: String, productionMeteringPoint: String, consumptionMeteringPoint: String): void` - Fetches production and consumption data, combines them into net load curve
 - `validateLoadCurve(loadCurves: List<LoadCurve>): ValidationResult`
 - `getLoadCurve(userId: Long): List<LoadCurve>`
+- `extractLastYear(loadCurves: List<LoadCurve>): List<LoadCurve>` - Helper to extract most recent year
 
 ### 1a. LenedaApiClient
 
-Handles communication with the external Leneda data platform.
+Handles communication with the external Leneda data platform using credentials provided by the user through the UI.
+
+**API Details:**
+- Base URL: `https://api.leneda.eu/api/metering-points/{meteringPointCode}/time-series`
+- Headers: `X-API-KEY` and `X-ENERGY-ID`
+- Query Parameters: `startTimeDate`, `endTimeDate`, `obisCode`
+- OBIS Codes:
+  - Production: `1-1:2.29.0`
+  - Consumption: `1-1:1.29.0`
 
 **Methods:**
-- `fetchLoadCurveData(energyId: String): List<LoadCurve>`
-- `authenticate(): AuthToken`
+- `fetchProductionData(meteringPointCode: String, energyId: String, apiKey: String, startDate: LocalDateTime, endDate: LocalDateTime): List<LoadCurve>` - Fetches production time-series data
+- `fetchConsumptionData(meteringPointCode: String, energyId: String, apiKey: String, startDate: LocalDateTime, endDate: LocalDateTime): List<LoadCurve>` - Fetches consumption time-series data
+- `combineToNetLoadCurve(production: List<LoadCurve>, consumption: List<LoadCurve>): List<LoadCurve>` - Combines production (negative) and consumption (positive) to create net load curve
 
 ### 2. MatchingService
 

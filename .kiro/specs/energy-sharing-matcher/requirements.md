@@ -9,26 +9,36 @@ This document specifies the requirements for an Energy Sharing Matcher system th
 - **System**: The Energy Sharing Matcher application
 - **User**: An individual with an energy load curve seeking sharing opportunities
 - **Load Curve**: A time-series dataset representing energy production (negative values) and consumption (positive values) over time
+- **Net Load Curve**: The combined result of production and consumption data, calculated as consumption minus production
 - **District**: A geographic region used to group users for regulatory compliance
 - **Sharing Group**: A pairing of two users who share energy
 - **Net Energy**: The algebraic sum of energy production and consumption at a given time
 - **Complementary Pattern**: When one user's energy surplus (production) aligns temporally with another user's energy deficit (consumption)
 - **Sharing Potential**: A quantitative measure of how much energy could be shared between two users
 - **Potential Load Curve**: The projected energy profile for a user after participating in energy sharing
+- **Metering Point Code**: A unique identifier for an energy meter
+- **OBIS Code**: Object Identification System code used to identify specific energy measurements (e.g., production vs consumption)
+- **Leneda**: External energy data platform providing metering point time-series data
 
 ## Requirements
 
 ### Requirement 1
 
-**User Story:** As a user, I want to import my energy load curve data from Leneda or upload a CSV file, so that the system can analyze my energy patterns and find sharing opportunities.
+**User Story:** As a user, I want to import my energy load curve data from Leneda or upload a CSV file through the UI, so that the system can analyze my energy patterns and find sharing opportunities.
 
 #### Acceptance Criteria
 
-1. WHEN a user submits a CSV file with metering point number, THE System SHALL parse the CSV file and store the time-series data
-2. WHEN a user provides an energy ID for Leneda API, THE System SHALL fetch load curve data from Leneda and store the time-series data
-3. WHEN load curve data is imported, THE System SHALL validate that each data point contains a timestamp and a numeric energy value
-4. WHEN load curve data contains invalid entries, THE System SHALL reject the import and provide specific error messages
-5. WHEN load curve data is successfully imported, THE System SHALL associate the data with the user's account and confirm successful storage
+1. WHEN a user uploads a CSV file through the UI with metering point number, THE System SHALL parse the CSV file and store the time-series data
+2. WHEN a user provides energy ID, API key, production metering point code, and consumption metering point code through the UI for Leneda API, THE System SHALL fetch both production and consumption time-series data from Leneda
+3. WHEN fetching data from Leneda, THE System SHALL call the endpoint `https://api.leneda.eu/api/metering-points/{meteringPointCode}/time-series` with OBIS code 1-1:2.29.0 for production and 1-1:1.29.0 for consumption
+4. WHEN fetching data from Leneda, THE System SHALL provide X-API-KEY and X-ENERGY-ID in the request headers
+5. WHEN production and consumption data are fetched from Leneda, THE System SHALL combine them to calculate the net load curve
+6. WHEN load curve data is imported, THE System SHALL validate that each data point contains a timestamp and a numeric energy value
+7. WHEN load curve data contains invalid entries, THE System SHALL reject the import and provide specific error messages
+8. WHEN load curve data is successfully imported, THE System SHALL associate the data with the user's account and confirm successful storage
+9. WHEN parsing CSV files, THE System SHALL follow the format specified in the sample file located at `.kiro/specs/sample loadcurve/LU_ENO_DELPHI_LU_virtual_ind_00003.csv`
+10. WHEN load curve data contains more than one year of data, THE System SHALL extract and store only the most recent year of data
+11. WHEN a user uploads a new load curve, THE System SHALL replace the user's existing load curve data with the new data
 
 ### Requirement 2
 

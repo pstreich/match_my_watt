@@ -14,19 +14,36 @@
   - Create PricingConstants class with fixed pricing values
   - _Requirements: 5.1, 6.1, 6.4, 10.2_
 
-- [ ] 2. Implement load curve import and validation
-- [ ] 2.1 Create LenedaApiClient for external data fetching
-  - Implement fetchLoadCurveData to call Leneda API with energy ID
-  - Implement authentication mechanism for Leneda API
-  - Handle API errors and timeouts gracefully
-  - _Requirements: 1.2_
+- [x] 2. Implement load curve import and validation
 
-- [ ] 2.2 Create LoadCurveService with import and validation methods
-  - Implement importFromCsv to parse CSV file with metering point number
-  - Implement importFromLeneda to fetch data using LenedaApiClient
+
+
+
+- [x] 2.1 Create LenedaApiClient for external data fetching
+
+
+
+
+
+  - Implement fetchProductionData to call Leneda API endpoint `https://api.leneda.eu/api/metering-points/{meteringPointCode}/time-series` with OBIS code 1-1:2.29.0
+  - Implement fetchConsumptionData to call Leneda API endpoint with OBIS code 1-1:1.29.0
+  - Add X-API-KEY and X-ENERGY-ID headers to requests
+  - Implement combineToNetLoadCurve to merge production (negative values) and consumption (positive values) into net load curve
+  - Handle API errors and timeouts gracefully
+  - _Requirements: 1.2, 1.3, 1.4, 1.5_
+
+- [x] 2.2 Create LoadCurveService with import and validation methods
+
+
+
+
+  - Implement importFromCsv to parse CSV content string following format in `.kiro/specs/sample loadcurve/LU_ENO_DELPHI_LU_virtual_ind_00003.csv`
+  - Implement extractLastYear helper method to filter data to most recent 365 days when file contains more than one year
+  - Implement logic to replace existing load curve data when user uploads new data
+  - Implement importFromLeneda to fetch production and consumption data using LenedaApiClient, then combine into net load curve
   - Implement validateLoadCurve method to check for timestamps and numeric values
   - Implement getLoadCurve method to retrieve user's load curves
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1_
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 2.1_
 
 - [ ]* 2.3 Write property test for load curve import round-trip
   - **Property 1: Load curve upload round-trip**
@@ -40,12 +57,13 @@
   - **Property 3: Load curve sign indicates energy direction**
   - **Validates: Requirements 2.3**
 
-- [ ] 2.6 Create REST controller for load curve import
-  - Implement POST /api/users/{userId}/load-curves/csv endpoint for CSV upload with metering point number
-  - Implement POST /api/users/{userId}/load-curves/leneda endpoint for Leneda import with energy ID
+- [x] 2.6 Create REST controller for load curve import
+
+  - Implement POST /api/users/{userId}/load-curves/csv endpoint to receive CSV content and metering point number from frontend
+  - Implement POST /api/users/{userId}/load-curves/leneda endpoint to receive energy ID, API key, production metering point code, and consumption metering point code from frontend
   - Implement GET /api/users/{userId}/load-curves endpoint for retrieval
   - Add error handling for validation failures and API errors
-  - _Requirements: 1.1, 1.2, 1.4, 2.1_
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.8, 2.1_
 
 - [ ]* 2.7 Write unit tests for edge cases
   - Test empty load curve data handling

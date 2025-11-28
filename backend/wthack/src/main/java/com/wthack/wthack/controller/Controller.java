@@ -4,9 +4,14 @@ import com.wthack.wthack.model.User;
 import com.wthack.wthack.model.LoadCurve;
 import com.wthack.wthack.model.PricingConstants;
 import com.wthack.wthack.repository.UserRepository;
+import com.wthack.wthack.service.LoadCurveService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,10 +30,12 @@ import java.util.stream.Collectors;
 public class Controller {
 
 	private final UserRepository userRepository;
+	private final LoadCurveService loadCurveService;
 	private final DateTimeFormatter fmt = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
-	public Controller(UserRepository userRepository) {
+	public Controller(UserRepository userRepository, LoadCurveService loadCurveService) {
 		this.userRepository = userRepository;
+		this.loadCurveService = loadCurveService;
 	}
 
 	// Return simple DTOs so frontend reliably receives loadcurve arrays
@@ -40,6 +47,128 @@ public class Controller {
 	@GetMapping("/profiles/{id}")
 	public Map<String, Object> profile(@PathVariable Long id) {
 		return userRepository.findById(id).map(this::toDto).orElse(Map.of());
+	}
+
+	/**
+	 * Upload load curve data from CSV
+	 * POST /api/users/{userId}/load-curves/csv
+	 */
+	@PostMapping("/users/{userId}/load-curves/csv")
+	public ResponseEntity<Map<String, Object>> uploadCsvLoadCurve(
+			@PathVariable Long userId,
+			@RequestBody Map<String, String> request) {
+		try {
+			String csvContent = request.get("csvContent");
+			String meteringPointNumber = request.get("meteringPointNumber");
+
+			if (csvContent == null || csvContent.trim().isEmpty()) {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Error", "CSV content is required", List.of("csvContent cannot be empty")));
+			}
+
+			if (meteringPointNumber == null || meteringPointNumber.trim().isEmpty()) {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Error", "Metering point number is required", List.of("meteringPointNumber cannot be empty")));
+			}
+
+			loadCurveService.importFromCsv(userId, csvContent, meteringPointNumber);
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("success", true);
+			response.put("message", "Load curve data imported successfully");
+			return ResponseEntity.ok(response);
+
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest()
+					.body(createErrorResponse("Validation Error", e.getMessage(), List.of(e.getMessage())));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(createErrorResponse("Error", "Failed to import load curve data", List.of(e.getMessage())));
+		}
+	}
+
+	/**
+	 * Upload load curve data from Leneda API
+	 * POST /api/users/{userId}/load-curves/leneda
+	 */
+	@PostMapping("/users/{userId}/load-curves/leneda")
+	public ResponseEntity<Map<String, Object>> uploadLenedaLoadCurve(
+			@PathVariable Long userId,
+			@RequestBody Map<String, String> request) {
+		try {
+			String energyId = request.get("energyId");
+			String apiKey = request.get("apiKey");
+			String productionMeteringPoint = request.get("productionMeteringPoint");
+			String consumptionMeteringPoint = request.get("consumptionMeteringPoint");
+
+			// Validate required fields
+			List<String> errors = new ArrayList<>();
+			if (energyId == null || energyId.trim().isEmpty()) {
+				errors.add("energyId is required");
+			}
+			if (apiKey == null || apiKey.trim().isEmpty()) {
+				errors.add("apiKey is required");
+			}
+			if (productionMeteringPoint == null || productionMeteringPoint.trim().isEmpty()) {
+				errors.add("productionMeteringPoint is required");
+			}
+			if (consumptionMeteringPoint == null || consumptionMeteringPoint.trim().isEmpty()) {
+				errors.add("consumptionMeteringPoint is required");
+			}
+
+			if (!errors.isEmpty()) {
+				return ResponseEntity.badRequest()
+						.body(createErrorResponse("Validation Error", "Missing required fields", errors));
+			}
+
+			loadCurveService.importFromLeneda(userId, energyId, apiKey, 
+					productionMeteringPoint, consumptionMeteringPoint);
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("success", true);
+			response.put("message", "Load curve data imported from Leneda successfully");
+			return ResponseEntity.ok(response);
+
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest()
+					.body(createErrorResponse("Validation Error", e.getMessage(), List.of(e.getMessage())));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(createErrorResponse("API Error", "Failed to fetch data from Leneda", List.of(e.getMessage())));
+		}
+	}
+
+	/**
+	 * Get load curve data for a user
+	 * GET /api/users/{userId}/load-curves
+	 */
+	@GetMapping("/users/{userId}/load-curves")
+	public ResponseEntity<Map<String, Object>> getLoadCurves(@PathVariable Long userId) {
+		try {
+			List<LoadCurve> loadCurves = loadCurveService.getLoadCurve(userId);
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("userId", userId);
+			response.put("loadCurves", loadCurves);
+			response.put("count", loadCurves.size());
+
+			return ResponseEntity.ok(response);
+
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(createErrorResponse("Error", "Failed to retrieve load curve data", List.of(e.getMessage())));
+		}
+	}
+
+	/**
+	 * Helper method to create error response
+	 */
+	private Map<String, Object> createErrorResponse(String error, String message, List<String> details) {
+		Map<String, Object> response = new HashMap<>();
+		response.put("error", error);
+		response.put("message", message);
+		response.put("details", details);
+		return response;
 	}
 
 	private Map<String, Object> toDto(User u) {

@@ -17,6 +17,115 @@
         </q-card-section>
       </q-card>
     </div>
+
+    <!-- Load Curve Upload Section -->
+    <div class="row q-mt-lg">
+      <q-card class="upload-card">
+        <q-card-section>
+          <div class="text-h6">Upload Load Curve Data</div>
+          <div class="text-caption q-mb-md">Import your energy consumption and production data</div>
+
+          <q-tabs v-model="uploadTab" dense class="text-grey" active-color="primary" indicator-color="primary" align="left">
+            <q-tab name="csv" label="CSV Upload" />
+            <q-tab name="leneda" label="Leneda API" />
+          </q-tabs>
+
+          <q-separator />
+
+          <q-tab-panels v-model="uploadTab" animated>
+            <!-- CSV Upload Tab -->
+            <q-tab-panel name="csv">
+              <div class="q-gutter-md">
+                <q-input
+                  v-model="csvMeteringPoint"
+                  label="Metering Point Number"
+                  outlined
+                  dense
+                  :disable="uploading"
+                />
+                <q-file
+                  v-model="csvFile"
+                  label="Select CSV File"
+                  outlined
+                  dense
+                  accept=".csv"
+                  :disable="uploading"
+                  @update:model-value="onFileSelected"
+                >
+                  <template v-slot:prepend>
+                    <q-icon name="attach_file" />
+                  </template>
+                </q-file>
+                <q-btn
+                  color="primary"
+                  label="Upload CSV"
+                  :loading="uploading"
+                  :disable="!csvFile || !csvMeteringPoint"
+                  @click="uploadCsv"
+                />
+              </div>
+            </q-tab-panel>
+
+            <!-- Leneda API Tab -->
+            <q-tab-panel name="leneda">
+              <div class="q-gutter-md">
+                <q-input
+                  v-model="lenedaEnergyId"
+                  label="Energy ID"
+                  outlined
+                  dense
+                  :disable="uploading"
+                />
+                <q-input
+                  v-model="lenedaApiKey"
+                  label="API Key"
+                  type="password"
+                  outlined
+                  dense
+                  :disable="uploading"
+                />
+                <q-input
+                  v-model="lenedaProductionPoint"
+                  label="Production Metering Point Code"
+                  outlined
+                  dense
+                  :disable="uploading"
+                />
+                <q-input
+                  v-model="lenedaConsumptionPoint"
+                  label="Consumption Metering Point Code"
+                  outlined
+                  dense
+                  :disable="uploading"
+                />
+                <q-btn
+                  color="primary"
+                  label="Import from Leneda"
+                  :loading="uploading"
+                  :disable="!lenedaEnergyId || !lenedaApiKey || !lenedaProductionPoint || !lenedaConsumptionPoint"
+                  @click="uploadLeneda"
+                />
+              </div>
+            </q-tab-panel>
+          </q-tab-panels>
+
+          <!-- Upload Status Messages -->
+          <q-banner v-if="uploadSuccess" class="bg-positive text-white q-mt-md" rounded>
+            <template v-slot:avatar>
+              <q-icon name="check_circle" />
+            </template>
+            {{ uploadMessage }}
+          </q-banner>
+          <q-banner v-if="uploadError" class="bg-negative text-white q-mt-md" rounded>
+            <template v-slot:avatar>
+              <q-icon name="error" />
+            </template>
+            {{ uploadMessage }}
+          </q-banner>
+        </q-card-section>
+      </q-card>
+    </div>
+
     <div class="row q-mt-md">
         <load-curve-chart
           :consumptionEntries="consumptionEntries"
@@ -33,14 +142,34 @@
 import { ref, onMounted } from 'vue'
 import { api } from 'boot/axios'
 import { useRoute } from 'vue-router'
+import { useQuasar } from 'quasar'
 import LoadCurveChart from 'components/LoadCurveChart.vue'
 
 const route = useRoute()
+const $q = useQuasar()
 const profile = ref({ name: 'Unknown', photo: '', age: '', energy: '', district: '' })
 const consumptionEntries = ref([])
 const productionEntries = ref([])
 const consumptionChart = ref(null)
 const productionChart = ref(null)
+
+// Upload form state
+const uploadTab = ref('csv')
+const uploading = ref(false)
+const uploadSuccess = ref(false)
+const uploadError = ref(false)
+const uploadMessage = ref('')
+
+// CSV upload fields
+const csvFile = ref(null)
+const csvMeteringPoint = ref('')
+const csvContent = ref('')
+
+// Leneda upload fields
+const lenedaEnergyId = ref('')
+const lenedaApiKey = ref('')
+const lenedaProductionPoint = ref('')
+const lenedaConsumptionPoint = ref('')
 
 async function load() {
   let id = route.params.id
@@ -67,6 +196,98 @@ async function load() {
     }
 }
 
+function onFileSelected(file) {
+  if (file) {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      csvContent.value = e.target.result
+    }
+    reader.readAsText(file)
+  }
+}
+
+async function uploadCsv() {
+  if (!csvFile.value || !csvMeteringPoint.value) {
+    return
+  }
+
+  uploading.value = true
+  uploadSuccess.value = false
+  uploadError.value = false
+  uploadMessage.value = ''
+
+  try {
+    const response = await api.post(`/users/${profile.value.id}/load-curves/csv`, {
+      csvContent: csvContent.value,
+      meteringPointNumber: csvMeteringPoint.value
+    })
+
+    uploadSuccess.value = true
+    uploadMessage.value = 'Load curve data uploaded successfully!'
+    
+    // Reload profile data to show updated charts
+    setTimeout(() => {
+      load()
+      uploadSuccess.value = false
+    }, 2000)
+
+    // Clear form
+    csvFile.value = null
+    csvMeteringPoint.value = ''
+    csvContent.value = ''
+
+  } catch (error) {
+    uploadError.value = true
+    uploadMessage.value = error.response?.data?.message || 'Failed to upload CSV data'
+    console.error('CSV upload error:', error)
+  } finally {
+    uploading.value = false
+  }
+}
+
+async function uploadLeneda() {
+  if (!lenedaEnergyId.value || !lenedaApiKey.value || 
+      !lenedaProductionPoint.value || !lenedaConsumptionPoint.value) {
+    return
+  }
+
+  uploading.value = true
+  uploadSuccess.value = false
+  uploadError.value = false
+  uploadMessage.value = ''
+
+  try {
+    const response = await api.post(`/users/${profile.value.id}/load-curves/leneda`, {
+      energyId: lenedaEnergyId.value,
+      apiKey: lenedaApiKey.value,
+      productionMeteringPoint: lenedaProductionPoint.value,
+      consumptionMeteringPoint: lenedaConsumptionPoint.value
+    })
+
+    uploadSuccess.value = true
+    uploadMessage.value = 'Load curve data imported from Leneda successfully!'
+    
+    // Reload profile data to show updated charts
+    setTimeout(() => {
+      load()
+      uploadSuccess.value = false
+    }, 2000)
+
+    // Clear form
+    lenedaEnergyId.value = ''
+    lenedaApiKey.value = ''
+    lenedaProductionPoint.value = ''
+    lenedaConsumptionPoint.value = ''
+
+  } catch (error) {
+    uploadError.value = true
+    uploadMessage.value = error.response?.data?.message || 'Failed to import data from Leneda'
+    console.error('Leneda import error:', error)
+  } finally {
+    uploading.value = false
+  }
+}
+
 function connect() { alert('Connection request sent') }
 function message() { alert('Messaging not implemented') }
 
@@ -75,9 +296,11 @@ onMounted(load)
 
 <style scoped>
 .detail-card { max-width:720px }
+.upload-card { max-width:720px; width: 100% }
 
 @media (max-width: 720px) {
   .detail-card { width: 94vw }
   .detail-card q-img { height: auto }
+  .upload-card { width: 94vw }
 }
 </style>
