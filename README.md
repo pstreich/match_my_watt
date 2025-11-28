@@ -1,3 +1,7 @@
+# AWS instance running under
+
+http://44.247.89.185:8080/
+
 # Match my Watt - Smart Grid Matching
 
 An energy-focused social matching application that connects energy consumers and producers for peer-to-peer energy trading and community energy sharing in Luxembourg.
