@@ -1,10 +1,10 @@
-# Match My Watt - Smart Grid Matching
+# Match my Watt - Smart Grid Matching
 
 An energy-focused social matching application that connects energy consumers and producers for peer-to-peer energy trading and community energy sharing in Luxembourg.
 
 ## Overview
 
-**Match My Watt** is essentially a "Tinder for energy sharing" - a platform that allows users to browse profiles of other energy consumers/producers and match with them based on their energy consumption and production patterns. The application facilitates peer-to-peer energy trading and community energy sharing by connecting users with complementary energy profiles.
+**Match y Watt** is essentially a "Tinder for energy sharing" - a platform that allows users to browse profiles of other energy consumers/producers and match with them based on their energy consumption and production patterns. The application facilitates peer-to-peer energy trading and community energy sharing by connecting users with complementary energy profiles.
 
 ### Core Features
 
@@ -42,7 +42,6 @@ An energy-focused social matching application that connects energy consumers and
 
 ### Architecture
 - Full-stack separation with REST API
-- CORS-enabled backend
 - JPA entities with embedded load curve data
 - Responsive Material Design UI
 
