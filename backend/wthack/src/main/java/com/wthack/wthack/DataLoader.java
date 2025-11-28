@@ -26,10 +26,11 @@ public class DataLoader implements CommandLineRunner {
 
         List<User> users = new ArrayList<>();
 
-        users.add(new User("Claire", 32, 420, "Esch", "https://picsum.photos/seed/claire/400/600"));
-        users.add(new User("Marc", 28, 250, "Esch", "https://picsum.photos/seed/marc/400/600"));
-        users.add(new User("Sophie", 40, 600, "Esch", "https://picsum.photos/seed/sophie/400/600"));
-        users.add(new User("Luc", 35, 300, "Esch", "https://picsum.photos/seed/luc/400/600"));
+        users.add(new User("Thomas", 32, 420, "Esch", "https://picsum.photos/seed/thomas/400/600"));
+        users.add(new User("Pierre", 28, 250, "Esch", "https://picsum.photos/seed/pierre/400/600"));
+        users.add(new User("Charel", 40, 600, "Esch", "https://picsum.photos/seed/charel/400/600"));
+        users.add(new User("Shaka", 35, 300, "Esch", "https://picsum.photos/seed/shaka/400/600"));
+        users.add(new User("Lara", 29, 380, "Esch", "https://picsum.photos/seed/lara/400/600"));
 
         // Generate monthly mock load curves for each user for the year 2025
         // Net load curves represent the net energy (consumption - production)

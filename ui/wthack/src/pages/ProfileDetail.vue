@@ -136,23 +136,47 @@
           Consumption entries: {{ consumptionEntries.length }} — Production entries: {{ productionEntries.length }}
         </div>
       </div>
+
+    <!-- User Switcher Section -->
+    <div class="row q-mt-xl">
+      <q-card class="upload-card">
+        <q-card-section>
+          <div class="text-h6 q-mb-sm">Switch User Profile</div>
+          <div class="text-caption q-mb-md">View different user profiles for testing</div>
+          
+          <div class="row q-gutter-sm">
+            <q-btn
+              v-for="user in allUsers"
+              :key="user.id"
+              :color="profile.id === user.id ? 'primary' : 'grey-3'"
+              :text-color="profile.id === user.id ? 'white' : 'grey-8'"
+              :label="user.name"
+              @click="switchUser(user.id)"
+              :outline="profile.id !== user.id"
+            />
+          </div>
+        </q-card-section>
+      </q-card>
+    </div>
   </q-page>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { api } from 'boot/axios'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import LoadCurveChart from 'components/LoadCurveChart.vue'
 
 const route = useRoute()
+const router = useRouter()
 const $q = useQuasar()
 const profile = ref({ name: 'Unknown', photo: '', age: '', energy: '', district: '' })
 const consumptionEntries = ref([])
 const productionEntries = ref([])
 const consumptionChart = ref(null)
 const productionChart = ref(null)
+const allUsers = ref([])
 
 // Upload form state
 const uploadTab = ref('csv')
@@ -176,6 +200,9 @@ async function load() {
   let id = route.params.id
     const res = await api.get(`/profiles`)
     const list = res.data
+    
+    // Store all users for the switcher
+    allUsers.value = list.map(u => ({ id: u.id, name: u.name }))
 
     if (!id || id === '0' || id === 'me') {
       // try to load current user id from localStorage
@@ -193,8 +220,20 @@ async function load() {
         productionEntries.value = (found.productionEntries || []).map(e => ({ value: e.value, startedAt: e.startedAt }))
         consumptionChart.value = found.consumptionChart || null
         productionChart.value = found.productionChart || null
+        
+        // Save to localStorage
+        localStorage.setItem('wthack_current_user_id', String(found.id))
       }
     }
+}
+
+function switchUser(userId) {
+  // Save to localStorage
+  localStorage.setItem('wthack_current_user_id', String(userId))
+  // Navigate to the new user's profile
+  router.push(`/profile/${userId}`)
+  // Reload the page data
+  load()
 }
 
 function onFileSelected(file) {

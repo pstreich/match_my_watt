@@ -25,6 +25,7 @@ public class LenedaApiClient {
     private static final String CONSUMPTION_OBIS_CODE = "1-1:1.29.0";
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
     private static final DateTimeFormatter API_DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'");
+    private static final DateTimeFormatter RESPONSE_DATE_FORMATTER = DateTimeFormatter.ISO_DATE_TIME;
 
     private final RestTemplate restTemplate;
 
@@ -139,15 +140,34 @@ public class LenedaApiClient {
             HttpEntity<String> entity = new HttpEntity<>(headers);
             
             // Make API call
-            ResponseEntity<LenedaApiResponse> response = restTemplate.exchange(
+            @SuppressWarnings("rawtypes")
+            ResponseEntity<Map> response = restTemplate.exchange(
                 url, 
                 HttpMethod.GET, 
                 entity, 
-                LenedaApiResponse.class
+                Map.class
             );
             
             if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
-                return parseApiResponse(response.getBody(), meteringPointCode, isProduction);
+                Object body = response.getBody();
+                logger.info("Received response from Leneda API. Response type: {}", body.getClass().getName());
+                
+                // Check if response is a List (array) directly
+                if (body instanceof List) {
+                    logger.info("Response is a direct list/array");
+                    @SuppressWarnings("unchecked")
+                    List<Map<String, Object>> dataList = (List<Map<String, Object>>) body;
+                    return parseDataList(dataList, meteringPointCode, isProduction);
+                }
+                // Otherwise treat as Map
+                else if (body instanceof Map) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> responseMap = (Map<String, Object>) body;
+                    return parseApiResponseMap(responseMap, meteringPointCode, isProduction);
+                } else {
+                    logger.error("Unexpected response type: {}", body.getClass().getName());
+                    throw new RuntimeException("Unexpected response format from Leneda API");
+                }
             } else {
                 logger.error("Unexpected response from Leneda API: {}", response.getStatusCode());
                 throw new RuntimeException("Failed to fetch data from Leneda API: " + response.getStatusCode());
@@ -172,6 +192,141 @@ public class LenedaApiClient {
     }
 
     /**
+     * Parse the API response Map into LoadCurve objects
+     */
+    @SuppressWarnings("unchecked")
+    private List<LoadCurve> parseApiResponseMap(Map<String, Object> responseMap, String meteringPointCode, boolean isProduction) {
+        if (responseMap == null) {
+            logger.warn("Null response from Leneda API");
+            return Collections.emptyList();
+        }
+        
+        logger.info("Response keys: {}", responseMap.keySet());
+        
+        // Try different possible response structures
+        Object dataObj = null;
+        
+        // Option 1: Response has an "items" field (Leneda API format)
+        if (responseMap.containsKey("items")) {
+            dataObj = responseMap.get("items");
+        }
+        // Option 2: Response has a "data" field
+        else if (responseMap.containsKey("data")) {
+            dataObj = responseMap.get("data");
+        }
+        // Option 3: Response has a "timeSeries" field
+        else if (responseMap.containsKey("timeSeries")) {
+            dataObj = responseMap.get("timeSeries");
+        }
+        // Option 4: Response has a "values" field
+        else if (responseMap.containsKey("values")) {
+            dataObj = responseMap.get("values");
+        }
+        // Option 5: Response has a "results" field
+        else if (responseMap.containsKey("results")) {
+            dataObj = responseMap.get("results");
+        }
+        // Option 6: The response itself might be the array (check if it has numeric keys)
+        else {
+            logger.warn("Unknown response structure. Available keys: {}", responseMap.keySet());
+            logger.warn("Full response: {}", responseMap);
+            return Collections.emptyList();
+        }
+        
+        if (dataObj == null) {
+            logger.warn("Data object is null");
+            return Collections.emptyList();
+        }
+        
+        if (!(dataObj instanceof List)) {
+            logger.warn("Data field is not a list, it's a: {}", dataObj.getClass().getName());
+            return Collections.emptyList();
+        }
+        
+        List<Map<String, Object>> dataList = (List<Map<String, Object>>) dataObj;
+        if (dataList.isEmpty()) {
+            logger.warn("No data points returned from Leneda API");
+            return Collections.emptyList();
+        }
+        
+        logger.info("Found {} data points in response", dataList.size());
+        
+        return parseDataList(dataList, meteringPointCode, isProduction);
+    }
+
+    /**
+     * Parse a list of data points into LoadCurve objects
+     */
+    private List<LoadCurve> parseDataList(List<Map<String, Object>> dataList, String meteringPointCode, boolean isProduction) {
+        List<LoadCurve> loadCurves = new ArrayList<>();
+        
+        for (Map<String, Object> dataPoint : dataList) {
+            try {
+                // Try different field names for timestamp
+                String timestampStr = null;
+                if (dataPoint.containsKey("startedAt")) {
+                    timestampStr = (String) dataPoint.get("startedAt");
+                } else if (dataPoint.containsKey("timestamp")) {
+                    timestampStr = (String) dataPoint.get("timestamp");
+                } else if (dataPoint.containsKey("time")) {
+                    timestampStr = (String) dataPoint.get("time");
+                } else if (dataPoint.containsKey("dateTime")) {
+                    timestampStr = (String) dataPoint.get("dateTime");
+                }
+                
+                // Try different field names for value
+                Object valueObj = null;
+                if (dataPoint.containsKey("value")) {
+                    valueObj = dataPoint.get("value");
+                } else if (dataPoint.containsKey("energy")) {
+                    valueObj = dataPoint.get("energy");
+                } else if (dataPoint.containsKey("quantity")) {
+                    valueObj = dataPoint.get("quantity");
+                }
+                
+                if (timestampStr == null || valueObj == null) {
+                    logger.warn("Missing timestamp or value in data point. Available keys: {}", dataPoint.keySet());
+                    continue;
+                }
+                
+                // Parse timestamp - handle various formats
+                LocalDateTime timestamp;
+                try {
+                    // Remove 'Z' suffix and parse as local datetime
+                    String cleanTimestamp = timestampStr.replace("Z", "");
+                    timestamp = LocalDateTime.parse(cleanTimestamp);
+                } catch (Exception e1) {
+                    try {
+                        timestamp = LocalDateTime.parse(timestampStr, RESPONSE_DATE_FORMATTER);
+                    } catch (Exception e2) {
+                        timestamp = LocalDateTime.parse(timestampStr, DATE_FORMATTER);
+                    }
+                }
+                
+                // Parse value - handle both Integer and Double
+                double value;
+                if (valueObj instanceof Number) {
+                    value = ((Number) valueObj).doubleValue();
+                } else {
+                    value = Double.parseDouble(valueObj.toString());
+                }
+                
+                // Production values should be negative
+                if (isProduction && value > 0) {
+                    value = -value;
+                }
+                
+                loadCurves.add(new LoadCurve(meteringPointCode, value, timestamp));
+            } catch (Exception e) {
+                logger.warn("Failed to parse data point: {} - {}", dataPoint, e.getMessage());
+            }
+        }
+        
+        logger.info("Successfully parsed {} data points from Leneda API", loadCurves.size());
+        return loadCurves;
+    }
+
+    /**
      * Parse the API response into LoadCurve objects
      */
     private List<LoadCurve> parseApiResponse(LenedaApiResponse response, String meteringPointCode, boolean isProduction) {
@@ -183,7 +338,19 @@ public class LenedaApiClient {
         List<LoadCurve> loadCurves = new ArrayList<>();
         for (LenedaDataPoint dataPoint : response.getData()) {
             try {
-                LocalDateTime timestamp = LocalDateTime.parse(dataPoint.getTimestamp(), DATE_FORMATTER);
+                // Try multiple date formats to handle different API response formats
+                LocalDateTime timestamp;
+                try {
+                    timestamp = LocalDateTime.parse(dataPoint.getTimestamp(), RESPONSE_DATE_FORMATTER);
+                } catch (Exception e1) {
+                    try {
+                        timestamp = LocalDateTime.parse(dataPoint.getTimestamp(), DATE_FORMATTER);
+                    } catch (Exception e2) {
+                        // Try ISO instant format and convert to LocalDateTime
+                        timestamp = LocalDateTime.parse(dataPoint.getTimestamp().replace("Z", ""));
+                    }
+                }
+                
                 double value = dataPoint.getValue();
                 
                 // Production values should be negative
@@ -193,10 +360,11 @@ public class LenedaApiClient {
                 
                 loadCurves.add(new LoadCurve(meteringPointCode, value, timestamp));
             } catch (Exception e) {
-                logger.warn("Failed to parse data point: {}", dataPoint, e);
+                logger.warn("Failed to parse data point: {} - {}", dataPoint, e.getMessage());
             }
         }
         
+        logger.info("Successfully parsed {} data points", loadCurves.size());
         return loadCurves;
     }
 
