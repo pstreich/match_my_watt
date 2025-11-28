@@ -16,7 +16,7 @@ public class SpaRoutingConfig implements WebMvcConfigurer {
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         // Serve static resources and forward all non-API routes to index.html for SPA routing
         registry.addResourceHandler("/**")
-                .addResourceLocations("classpath:/static/", "file:/app/public/")
+                .addResourceLocations("file:/app/static/", "classpath:/static/")
                 .resourceChain(true)
                 .addResolver(new PathResourceResolver() {
                     @Override
@@ -34,6 +34,15 @@ public class SpaRoutingConfig implements WebMvcConfigurer {
                         }
                         
                         // For all other routes (SPA routes), return index.html
+                        try {
+                            Resource indexHtml = location.createRelative("index.html");
+                            if (indexHtml.exists() && indexHtml.isReadable()) {
+                                return indexHtml;
+                            }
+                        } catch (IOException e) {
+                            // Try classpath
+                        }
+                        
                         return new ClassPathResource("/static/index.html");
                     }
                 });

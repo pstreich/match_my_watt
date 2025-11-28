@@ -1,0 +1,25 @@
+AKIAYDQK376Q7XGGUPO6
+IZru06F1z06iIOioCf2jhADMyiz1HfJDag06ciRE
+
+557294813089
+
+docker tag wthack:latest 557294813089.dkr.ecr.us-west-2.amazonaws.com/wthack:latest
+docker push 557294813089.dkr.ecr.us-west-2.amazonaws.com/wthack:latest
+
+
+aws ecs create-cluster --cluster-name wthack-cluster --region us-west-2
+(Get-Content task-definition.json) -replace 'ACCOUNT_ID', 557294813089 | Set-Content task-definition.json
+aws ecs register-task
+# Get default VPC
+$VPC_ID = aws ec2 describe-vpcs --filters "Name=isDefault,Values=true" --query "Vpcs[0].VpcId" --output text --region us-west-2
+
+# Get subnets (convert to comma-separated string)
+$SUBNET_IDS = (aws ec2 describe-subnets --filters "Name=vpc-id,Values=$VPC_ID" --query "Subnets[*].SubnetId" --output text --region us-west-2) -replace '\s+', ','
+
+# Create security group
+$SG_ID = aws ec2 create-security-group --group-name wthack-sg --description "Security group for WTHack" --vpc-id $VPC_ID --region us-west-2 --query 'GroupId' --output text
+
+# Allow inbound HTTP traffic on port 8080
+aws ec2 authorize-security-group-ingress --group-id $SG_ID --protocol tcp --port 8080 --cidr 0.0.0.0/0 --region us-west-2-definition --cli-input-json file://task-definition.json --region us-west-2
+
+aws ecs create-service --cluster wthack-cluster --service-name wthack-service --task-definition wthack-task --desired-count 1 --launch-type FARGATE --network-configuration "awsvpcConfiguration={subnets=[$SUBNET_IDS],securityGroups=[$SG_ID],assignPublicIp=ENABLED}" --region $AWS_REGION
