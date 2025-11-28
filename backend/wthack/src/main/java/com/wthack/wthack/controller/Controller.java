@@ -725,55 +725,6 @@ public class Controller {
 				user.setGreenCoinPromotionalText(promoText);
 			}
 
-			// Update pricing configuration
-			if (request.containsKey("buyingPricePerKwh")) {
-				Object priceObj = request.get("buyingPricePerKwh");
-				if (priceObj != null) {
-					Double price = priceObj instanceof Number ? ((Number) priceObj).doubleValue() : null;
-					if (price != null && price <= 0) {
-						return ResponseEntity.badRequest()
-								.body(createErrorResponse("Validation Error", 
-										"Buying price must be positive", 
-										List.of("buyingPricePerKwh must be greater than 0")));
-					}
-					user.setBuyingPricePerKwh(price);
-				} else {
-					user.setBuyingPricePerKwh(null);
-				}
-			}
-
-			if (request.containsKey("sellingPricePerKwh")) {
-				Object priceObj = request.get("sellingPricePerKwh");
-				if (priceObj != null) {
-					Double price = priceObj instanceof Number ? ((Number) priceObj).doubleValue() : null;
-					if (price != null && price < 0) {
-						return ResponseEntity.badRequest()
-								.body(createErrorResponse("Validation Error", 
-										"Selling price cannot be negative", 
-										List.of("sellingPricePerKwh must be 0 or greater")));
-					}
-					user.setSellingPricePerKwh(price);
-				} else {
-					user.setSellingPricePerKwh(null);
-				}
-			}
-
-			if (request.containsKey("sharingPricePerKwh")) {
-				Object priceObj = request.get("sharingPricePerKwh");
-				if (priceObj != null) {
-					Double price = priceObj instanceof Number ? ((Number) priceObj).doubleValue() : null;
-					if (price != null && price < 0) {
-						return ResponseEntity.badRequest()
-								.body(createErrorResponse("Validation Error", 
-										"Sharing price cannot be negative", 
-										List.of("sharingPricePerKwh must be 0 or greater")));
-					}
-					user.setSharingPricePerKwh(price);
-				} else {
-					user.setSharingPricePerKwh(null);
-				}
-			}
-
 			// Save updated user
 			User savedUser = userRepository.save(user);
 
@@ -996,9 +947,6 @@ public class Controller {
 		dto.put("userType", u.getUserType() != null ? u.getUserType().toString() : "PRIVATE");
 		dto.put("greenCoinRatePerKwh", u.getGreenCoinRatePerKwh());
 		dto.put("greenCoinPromotionalText", u.getGreenCoinPromotionalText());
-		dto.put("buyingPricePerKwh", u.getBuyingPricePerKwh());
-		dto.put("sellingPricePerKwh", u.getSellingPricePerKwh());
-		dto.put("sharingPricePerKwh", u.getSharingPricePerKwh());
 		dto.put("netLoadCurves", u.getNetLoadCurves());
 		dto.put("consumptionEntries", cons);
 		dto.put("productionEntries", prod);

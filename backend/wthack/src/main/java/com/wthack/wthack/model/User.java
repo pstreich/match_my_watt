@@ -44,16 +44,6 @@ public class User {
     @Column(nullable = true, length = 500)
     private String greenCoinPromotionalText; // Description of what can be redeemed (max 500 chars)
 
-    // Pricing configuration (nullable - uses defaults from PricingConstants if not set)
-    @Column(nullable = true)
-    private Double buyingPricePerKwh; // Price user pays for consumption (default: 0.25)
-    
-    @Column(nullable = true)
-    private Double sellingPricePerKwh; // Price user receives for production fed to grid (default: 0.04)
-    
-    @Column(nullable = true)
-    private Double sharingPricePerKwh; // Price for shared energy (default: 0.15)
-
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "net_load_curves", joinColumns = @JoinColumn(name = "user_id"))
     @AttributeOverrides({
@@ -127,13 +117,4 @@ public class User {
 
     public String getGreenCoinPromotionalText() { return greenCoinPromotionalText; }
     public void setGreenCoinPromotionalText(String greenCoinPromotionalText) { this.greenCoinPromotionalText = greenCoinPromotionalText; }
-
-    public Double getBuyingPricePerKwh() { return buyingPricePerKwh; }
-    public void setBuyingPricePerKwh(Double buyingPricePerKwh) { this.buyingPricePerKwh = buyingPricePerKwh; }
-
-    public Double getSellingPricePerKwh() { return sellingPricePerKwh; }
-    public void setSellingPricePerKwh(Double sellingPricePerKwh) { this.sellingPricePerKwh = sellingPricePerKwh; }
-
-    public Double getSharingPricePerKwh() { return sharingPricePerKwh; }
-    public void setSharingPricePerKwh(Double sharingPricePerKwh) { this.sharingPricePerKwh = sharingPricePerKwh; }
 }

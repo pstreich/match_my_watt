@@ -134,50 +134,50 @@ public class CalculationService {
     }
 
     /**
-     * Calculate cost savings from energy sharing using user-specific pricing.
+     * Calculate cost savings from energy sharing.
+     * 
+     * Pricing logic:
+     * - Consumption (positive): User pays CONSUMPTION_PRICE_PER_KWH (25 cents)
+     * - Production fed to grid (negative): User receives FEED_IN_TARIFF_PER_KWH (4 cents)
+     * - Shared energy: SHARING_PRICE_PER_KWH (15 cents)
+     * 
+     * Savings calculation:
+     * - For each timestamp, calculate cost with original curve vs potential curve
+     * - Sum the differences
      * 
      * @param originalCurves Original net load curves
      * @param potentialCurves Potential load curves after sharing
-     * @param buyingPrice Price user pays for consumption (uses default if null)
-     * @param sellingPrice Price user receives for production (uses default if null)
      * @return Total cost savings in EUR
      */
-    public double calculateCostSavings(List<LoadCurve> originalCurves, List<LoadCurve> potentialCurves,
-                                      Double buyingPrice, Double sellingPrice) {
+    public double calculateCostSavings(List<LoadCurve> originalCurves, List<LoadCurve> potentialCurves) {
         if (originalCurves == null || potentialCurves == null) {
             return 0.0;
         }
 
-        double originalCost = calculateTotalCost(originalCurves, buyingPrice, sellingPrice);
-        double potentialCost = calculateTotalCost(potentialCurves, buyingPrice, sellingPrice);
+        double originalCost = calculateTotalCost(originalCurves);
+        double potentialCost = calculateTotalCost(potentialCurves);
 
         return originalCost - potentialCost;
     }
 
     /**
-     * Calculate total cost for a set of load curves using user-specific pricing.
+     * Calculate total cost for a set of load curves.
      * 
      * @param loadCurves Load curves to calculate cost for
-     * @param buyingPrice Price user pays for consumption (uses default if null)
-     * @param sellingPrice Price user receives for production (uses default if null)
      * @return Total cost in EUR
      */
-    private double calculateTotalCost(List<LoadCurve> loadCurves, Double buyingPrice, Double sellingPrice) {
+    private double calculateTotalCost(List<LoadCurve> loadCurves) {
         double totalCost = 0.0;
-        
-        // Use custom prices or fall back to defaults
-        double consumptionPrice = (buyingPrice != null) ? buyingPrice : PricingConstants.CONSUMPTION_PRICE_PER_KWH;
-        double feedInPrice = (sellingPrice != null) ? sellingPrice : PricingConstants.FEED_IN_TARIFF_PER_KWH;
 
         for (LoadCurve curve : loadCurves) {
             double value = curve.getValue();
             
             if (value > 0) {
                 // Consumption: user pays
-                totalCost += value * consumptionPrice;
+                totalCost += value * PricingConstants.CONSUMPTION_PRICE_PER_KWH;
             } else if (value < 0) {
                 // Production: user receives (negative cost)
-                totalCost += value * feedInPrice;
+                totalCost += value * PricingConstants.FEED_IN_TARIFF_PER_KWH;
             }
             // value == 0: no cost
         }
